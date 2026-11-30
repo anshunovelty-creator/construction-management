@@ -50,3 +50,7 @@ export async function loadDues(db: Db): Promise<Map<string, number>> {
   }
   return dues;
 }
+
+/** What `firmId` owes all its other firms together (side "party") or is owed by them (side "client"), each firm on its own side. */
+export const firmsDue = (dues: Map<string, number>, firmId: string, side: 'party' | 'client'): number =>
+  [...dues].filter(([k]) => k.startsWith(`${firmId}/`)).reduce((s, [, v]) => s + Math.max(side === 'party' ? -v : v, 0), 0);

@@ -108,7 +108,18 @@
         "asset_moves": "asset moves between sites",
         "bill_items": "old itemised bills",
         "other": "other records",
-        "salary_months": "days and salary typed on Salary → Skill"
+        "salary_months": "days and salary typed on Salary → Skill",
+        "salary_money": "salary advances, deductions or payments",
+        "salary_pf": "PF switches",
+        "salary_openings": "a salary opening balance"
+      },
+      "left": {
+        "title": "Still kept on record, so this can't be deleted yet (PF switches and the opening balance go to the Recycle bin with them):",
+        "months": "{count, plural, one {# month} other {# months}} of days and salary typed on Salary → Skill.",
+        "money": "{count, plural, one {# salary advance, deduction or payment} other {# salary advances, deductions or payments}}. Remove them on their salary page (a paid one goes when its bankbook entry is cancelled).",
+        "days": "{count, plural, one {# day} other {# days}} of attendance on daily reports. Remove them from those reports.",
+        "entries": "Bills, payments or other ledger entries. Ledger entries are never deleted, even cancelled ones: untick Active instead.",
+        "open": "Open"
       }
     },
     "materials": "Materials",
@@ -189,6 +200,7 @@
     "month": "For the month",
     "opening_balance": "Opening balance (money already in it)",
     "pay_from": "Salary starts on (staff only)",
+    "is_operator": "AJAX machine operator (staff only)",
     "opening_date": "Opening balance as on"
   },
   "options": {
@@ -363,6 +375,7 @@
     "charges_bank": "Bank charges come out of a bank: pick a bank account.",
     "maybe_repeat": "This looks like one already saved",
     "one_cash": "This firm already has its Cash. A firm has one Cash and any number of banks.",
+    "operator_staff": "Only staff can be an AJAX machine operator. Change the type to Staff, or untick this.",
     "is_firm": "This is one of our own firms. Its bills and payments go in its account between firms: open it from Parties or Clients, under Our other firms."
   },
   "common": {
@@ -832,6 +845,7 @@
     "percentNote": "{percent}% of the total",
     "includesOpening": "Includes opening {amount}",
     "balanceNote": "Still to pay",
+    "balanceNoteFirms": "Still to pay, {amount} of it to our other firms",
     "receive": {
       "button": "Pay",
       "title": "Pay {name}",
@@ -878,6 +892,7 @@
     "received": "Received",
     "balance": "Remaining to receive",
     "balanceNote": "Still to come in",
+    "balanceNoteFirms": "Still to come in, {amount} of it from our other firms",
     "includesOpening": "Includes opening due {amount}",
     "percentReceived": "% received",
     "lastReceipt": "Last receipt",
@@ -1289,6 +1304,8 @@
     "showing": "{from} to {to}",
     "labour": "Skill",
     "staff": "Staff",
+    "operators": "Operators",
+    "ledeOperators": "AJAX machine operators: a fixed monthly salary, like staff, paid from {firm}. Tick a staff member as an operator in Setup → Workers and staff. Open a name to give an advance or take something off.",
     "total": "Total",
     "none": "Nobody on this list yet. Add them in Setup → Workers and staff.",
     "name": "Name",
@@ -2236,7 +2253,8 @@
   },
   "masterForm": {
     "hints": {
-      "pay_from": "Staff earn from this day. Left empty, they earn from the day they are added here."
+      "pay_from": "Staff earn from this day. Left empty, they earn from the day they are added here.",
+      "is_operator": "Tick for staff who run the AJAX machines. They are listed and paid under Salary → Operators, from the firm that runs the machines, and are left off the daily report."
     }
   },
   "accountForm": {

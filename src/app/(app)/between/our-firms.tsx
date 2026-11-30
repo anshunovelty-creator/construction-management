@@ -8,7 +8,7 @@ import { loadDues, loadFirms } from './data';
 
 /**
  * Our other firms on the Parties and Clients pages, with what the working firm owes each or is owed by it. One running
- * account per pair, so it is said once and kept out of the parties' and clients' own totals.
+ * account per pair, so it is said once; the pages add it to Remaining to pay / to receive (`firmsDue`).
  */
 export async function OurFirms({ db, firm }: { db: Awaited<ReturnType<typeof createClient>>; firm: { id: string; name: string } }) {
   const [t, firms, dues, { data: kept }] = await Promise.all([

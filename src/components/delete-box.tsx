@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { sameName } from '@/lib/delete';
 
 /**
  * "Delete" at the foot of a change page. Closed until tapped. An important record (`typeLabel` given) must have its
  * name typed before the button works, so nothing is deleted by a slip of the hand; the server checks the name again.
  */
-export function DeleteBox({ action, name, title, warning, typeLabel, confirmLabel, error }: {
+export function DeleteBox({ action, name, title, warning, typeLabel, confirmLabel, error, left }: {
   action: (data: FormData) => Promise<void>;
   name: string;
   title: string;
@@ -16,12 +16,15 @@ export function DeleteBox({ action, name, title, warning, typeLabel, confirmLabe
   typeLabel?: string;
   confirmLabel: string;
   error?: string;
+  /** What still keeps it from being deleted, shown under the warning. */
+  left?: ReactNode;
 }) {
   const [typed, setTyped] = useState('');
   return (
     <details className="cancel card delete-box" open={Boolean(error)}>
       <summary>{title}</summary>
       <p className="hint">{warning}</p>
+      {left}
       {error && <p className="error form-error" role="alert">{error}</p>}
       <form action={action} className="delete-form">
         {typeLabel && (

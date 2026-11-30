@@ -1519,3 +1519,4 @@ table.statement .pill { margin-left: 6px; }
   table[data-fit='cards'] > * > tr.family-row { border-top: 2px solid var(--rule-strong); }
   table[data-fit='cards'] > * > tr.member-row { padding-left: 28px; }
 }
+.left-list { margin: 6px 0 0; padding-left: 18px; list-style: disc; font-weight: 400; }

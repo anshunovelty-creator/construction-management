@@ -121,6 +121,8 @@ export const MASTERS: Record<string, MasterDef> = {
       { name: 'phone', kind: 'text' },
       // Staff: the day their salary starts. Left empty, the day they are added here.
       { name: 'pay_from', kind: 'date' },
+      // Staff: an AJAX machine operator, listed on Salary → Operators and paid by the firm that runs the machines.
+      { name: 'is_operator', kind: 'checkbox' },
       active,
     ],
   },
@@ -184,7 +186,7 @@ export function getMaster(slug: string, role?: AppRole): MasterDef | undefined {
   if (slug !== 'workers' || role !== 'supervisor' || !def) return def;
   return {
     ...def, kinds: ENUMS.worker_only,
-    fields: def.fields.filter((f) => f.name !== 'pay_from').map((f) => (f.name === 'kind' ? { name: 'kind', kind: 'enum', enum: 'worker_only', required: true } : f)),
+    fields: def.fields.filter((f) => f.name !== 'pay_from' && f.name !== 'is_operator').map((f) => (f.name === 'kind' ? { name: 'kind', kind: 'enum', enum: 'worker_only', required: true } : f)),
   };
 }
 

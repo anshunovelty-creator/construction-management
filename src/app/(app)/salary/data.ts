@@ -14,7 +14,19 @@ export interface SalaryParty {
   created_at: string;
   /** Staff: the day they earn from, when it was before they were added here. */
   pay_from: string | null;
+  /** Staff: an AJAX machine operator, on the Operators tab instead of Staff. */
+  is_operator: boolean;
 }
+
+/** The Salary tabs: staff, AJAX machine operators (staff with the tick, shown only in the firm that runs the machines) and skill workers. */
+export type SalaryTab = 'staff' | 'operator' | 'worker';
+export const TAB_PATH: Record<SalaryTab, string> = { staff: '/salary', operator: '/salary/operators', worker: '/salary/labour' };
+export const TAB_LABEL: Record<SalaryTab, string> = { staff: 'salary.staff', operator: 'salary.operators', worker: 'salary.labour' };
+/** Whether a person is listed (and paid) on a tab: each person on exactly one. */
+export const onTab = (p: { kind: string; is_operator: boolean }, tab: SalaryTab) =>
+  tab === 'operator' ? p.kind === 'staff' && p.is_operator : p.kind === tab && !p.is_operator;
+/** The tabs shown while working in a firm: Operators only in the one that runs the machines. */
+export const shownTabs = (runsLabour: boolean): SalaryTab[] => (runsLabour ? ['staff', 'operator', 'worker'] : ['staff', 'worker']);
 export type MoneyLine = SalaryMoney & { id: string; party_id: string; method: 'cash' | 'bank' | null; note: string; entry_id: string | null };
 
 const endOfMonth = (date: string) => `${date.slice(0, 7)}-${String(daysInMonth(date)).padStart(2, '0')}`;

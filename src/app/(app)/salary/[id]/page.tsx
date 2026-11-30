@@ -16,7 +16,7 @@ import { BalanceCell, MoneyCell } from '../../party/shared';
 import { payPeople } from '../../pay/actions';
 import { payAccounts } from '../../pay/data';
 import { addSalaryMoney, removeSalaryMoney } from '../actions';
-import { loadSalaryPeople } from '../data';
+import { loadSalaryPeople, TAB_PATH } from '../data';
 import { PeriodBar, periodQuery } from '../period';
 import { PfSwitch } from '../pf-switch';
 
@@ -56,7 +56,7 @@ export default async function SalarySlipPage({
   return (
     <>
       <div className="page-head no-print">
-        <Link href={`${staff ? '/salary' : '/salary/labour'}?${query}`} className="back"><Icon name="chevronLeft" size={16} /> {t('salary.title')}</Link>
+        <Link href={`${TAB_PATH[person.is_operator ? 'operator' : person.kind]}?${query}`} className="back"><Icon name="chevronLeft" size={16} /> {t('salary.title')}</Link>
         <Link href={`/salary/${id}/opening`} className="btn ghost">{t(person.opening ? 'labour.opening.change' : 'labour.opening.button')}</Link>
       </div>
       <PeriodBar path={`/salary/${id}`} period={period} today={today} t={t} monthOnly={!staff} />
@@ -65,7 +65,7 @@ export default async function SalarySlipPage({
       <h2 id="money">{t('salary.moneyTitle', { name: person.name })}</h2>
       <p className="muted no-print">{t('salary.moneyLede')}</p>
       <div className="no-print">
-        {working && <PayPeople single rows={[{ id, name: person.name, left: ledgerLeft }]} accounts={accounts} today={today} save={payPeople.bind(null, 'salary')} />}
+        {working && (working.firm.runs_labour || !person.is_operator) && <PayPeople single rows={[{ id, name: person.name, left: ledgerLeft }]} accounts={accounts} today={today} save={payPeople.bind(null, 'salary')} />}
         <details className="tax-paid">
           <summary className="btn ghost">{t('pay.deduction')}</summary>
           <form action={addSalaryMoney.bind(null, id, query)} className="card labour-form">

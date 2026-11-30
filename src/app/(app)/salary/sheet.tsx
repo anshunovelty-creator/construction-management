@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { RowFilter } from '@/components/row-filter';
 import { TaxPaid } from '@/components/tax-paid';
-import { getWorkingFirm, requireProfile } from '@/lib/auth';
+import { OtherFirm } from '@/components/other-firm';
+import { getWorkingFirm, labourFirmElsewhere, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { payPerDay, pfCut, salaryPeriod, salaryRow, type PersonKind } from '@/lib/wages';
@@ -10,28 +11,27 @@ import { showDate, todayInIndia } from '../entries/data';
 import { BalanceCell, MoneyCell } from '../party/shared';
 import { payAccounts } from '../pay/data';
 import { saveSalaryMonth } from './actions';
-import { loadSalaryPeople } from './data';
+import { loadSalaryPeople, onTab, shownTabs, TAB_LABEL, TAB_PATH, type SalaryTab } from './data';
 import { MonthCells, MonthForm } from './month-cells';
 import { PeriodBar, periodQuery } from './period';
 import { PfSwitch } from './pf-switch';
-
-const PATH: Record<PersonKind, string> = { staff: '/salary', worker: '/salary/labour' };
 
 /**
  * The Salary sheet for staff over a period, or for labour (whose days, OT and salary are typed here) over a month: what each earned, PF cut (switched per person, or for everyone),
  * advances and deductions taken off, what was left from before, what was paid and what is left. A name opens their
  * slip and ledger.
  */
-export async function SalarySheet({ kind, searchParams }: { kind: PersonKind; searchParams: Promise<{ month?: string; from?: string; to?: string; error?: string; taxError?: string }> }) {
+export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searchParams: Promise<{ month?: string; from?: string; to?: string; error?: string; taxError?: string }> }) {
   const profile = await requireProfile('owner', 'office');
   const t = await getTranslations();
   const today = todayInIndia();
   const asked = await searchParams;
+  const kind: PersonKind = tab === 'worker' ? 'worker' : 'staff';
   const labour = kind === 'worker';
   // Labour is typed by the month.
   const period = salaryPeriod(labour ? { month: asked.month ?? asked.from?.slice(0, 7) ?? today.slice(0, 7) } : asked, today);
   const query = periodQuery(period);
-  const path = PATH[kind];
+  const path = TAB_PATH[tab];
   const pfMonth = period.from.slice(0, 7);
   const inPeriod = (date: string) => date >= period.from && date <= period.to;
 
@@ -39,13 +39,15 @@ export async function SalarySheet({ kind, searchParams }: { kind: PersonKind; se
   // are deposited together, so it is every firm's deposit for the month.
   const db = await createClient();
   const working = await getWorkingFirm();
+  // Operators are paid from the money of the firm that runs the machines.
+  if (tab === 'operator' && !working?.firm.runs_labour) return <OtherFirm firm={(await labourFirmElsewhere()) ?? ''} />;
   const [accounts, taxes] = await Promise.all([
     working ? payAccounts(db, profile.role, working.firm.id) : [],
     period.month ? db.from('tax_rows').select('amount_paise').eq('account', 'pf_paid').eq('month', period.month) : null,
   ]);
   const pfPaid = taxes ? (taxes.data ?? []).reduce((s, r) => s + Number(r.amount_paise), 0) : null;
   const rows = (await loadSalaryPeople(db, today))
-    .filter((p) => p.kind === kind)
+    .filter((p) => onTab(p, tab))
     .map((p) => ({ ...p, ...salaryRow(p.person, period.from, period.to), cut: pfCut(p.kind, p.person.pf, pfMonth) }))
     // Everyone on the list, and anyone else with money left either way.
     .filter((r) => (r.is_active && (labour || r.rate_paise !== null))
@@ -132,16 +134,16 @@ export async function SalarySheet({ kind, searchParams }: { kind: PersonKind; se
     <>
       <div className="page-head">
         <h1>{t('salary.title')}</h1>
-        <Link href={`/salary/pay?kind=${kind}`} className="btn no-print">{t('pay.salaryButton')}</Link>
+        <Link href={`/salary/pay?kind=${tab}`} className="btn no-print">{t('pay.salaryButton')}</Link>
       </div>
       <nav className="subnav no-print" aria-label={t('salary.title')}>
-        {(['staff', 'worker'] as const).map((k) => (
-          <Link key={k} href={`${PATH[k]}?${query}`} className="nav-link" aria-current={k === kind ? 'page' : undefined}>
-            {t(k === 'staff' ? 'salary.staff' : 'salary.labour')}
+        {shownTabs(Boolean(working?.firm.runs_labour)).map((k) => (
+          <Link key={k} href={`${TAB_PATH[k]}?${query}`} className="nav-link" aria-current={k === tab ? 'page' : undefined}>
+            {t(TAB_LABEL[k])}
           </Link>
         ))}
       </nav>
-      <p className="lede">{t(kind === 'staff' ? 'salary.ledeStaff' : 'salary.ledeLabour')}</p>
+      <p className="lede">{tab === 'operator' ? t('salary.ledeOperators', { firm: working?.firm.name ?? '' }) : t(kind === 'staff' ? 'salary.ledeStaff' : 'salary.ledeLabour')}</p>
       {asked.taxError && <p className="banner bad" role="alert">{asked.taxError}</p>}
       {asked.error && <p className="banner bad">{t(`labour.errors.${asked.error}`)}</p>}
       <PeriodBar path={path} period={period} today={today} t={t} monthOnly={labour} />

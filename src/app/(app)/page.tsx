@@ -8,6 +8,7 @@ import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { sumFigures } from '@/lib/ledger/party';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
+import { firmsDue, loadDues } from './between/data';
 import { OurFirms } from './between/our-firms';
 import { showDate } from './entries/data';
 import { loadFirmParties, MoneyCell, PercentBar, Stat, StatusPill } from './party/shared';
@@ -21,11 +22,14 @@ export default async function PartyIndexPage() {
   if (!working) return <p className="empty">{t('party.noFirm')}</p>;
   const { firm } = working;
   const db = await createClient();
-  const [parties, { data: vendors }] = await Promise.all([
+  const [parties, { data: vendors }, dues] = await Promise.all([
     loadFirmParties(db, firm.id),
     db.from('parties').select('id, name').eq('kind', 'vendor').eq('is_active', true).order('name'),
+    loadDues(db),
   ]);
   const sum = sumFigures(parties.map((p) => p.f));
+  // What we owe our other firms counts in Remaining to pay too (owner decision 2026-11-30).
+  const toFirms = firmsDue(dues, firm.id, 'party');
   // Parties with no entry in this firm yet are listed hidden: a search finds them, so the first bill can be added.
   const listed = new Set(parties.map((p) => p.id));
   const quiet = (vendors ?? []).filter((v) => !listed.has(v.id));
@@ -46,7 +50,7 @@ export default async function PartyIndexPage() {
           {parties.length > 0 && <div className="stats">
             <Stat label={t('party.total')} value={showPaise(sum.total)} note={t('party.partyCount', { count: parties.length })} />
             <Stat label={t('party.paid')} value={showPaise(sum.paid)} note={t('party.percentNote', { percent: sum.percentPaid })} tone="done" />
-            <Stat label={t('party.balance')} value={showPaise(sum.toPay)} note={t('party.balanceNote')} tone="owe" />
+            <Stat label={t('party.balance')} value={showPaise(sum.toPay + toFirms)} note={toFirms > 0 ? t('party.balanceNoteFirms', { amount: showPaise(toFirms) }) : t('party.balanceNote')} tone="owe" />
             {sum.extra > 0 && <Stat label={t('party.statuses.extra')} value={showPaise(-sum.extra)} note={t('party.extraNote')} tone="done" />}
           </div>}
 
@@ -95,13 +99,20 @@ export default async function PartyIndexPage() {
                 ))}
               </tbody>
               {parties.length > 0 && <tfoot>
+                {toFirms > 0 && <tr>
+                  <td />
+                  <td>{t('between.ourFirms')}</td>
+                  <td colSpan={3} />
+                  <MoneyCell paise={toFirms} strong tone="minus" />
+                  <td colSpan={4} />
+                </tr>}
                 <tr>
                   <td />
                   <td>{t('party.grandTotal')}</td>
                   <MoneyCell paise={sum.opening} />
                   <MoneyCell paise={sum.total} />
                   <MoneyCell paise={sum.paid} />
-                  <MoneyCell paise={sum.toPay} strong tone="minus" />
+                  <MoneyCell paise={sum.toPay + toFirms} strong tone="minus" />
                   <MoneyCell paise={-sum.extra} strong tone="plus" />
                   <td className="num">{sum.percentPaid}%</td>
                   <td colSpan={2} />

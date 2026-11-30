@@ -87,18 +87,20 @@ export async function loadPayList(db: Db, firmId: string): Promise<Record<'party
 export async function loadOtherDues(db: Db, firmId: string, today: string): Promise<Record<'salary' | 'wages' | 'gst' | 'tds' | 'pf', number>> {
   const month = today.slice(0, 7);
   const mine: [string, string] = ['firm_id', firmId];
-  const [gstRows, tdsRows, { data: taxes }, { data: pfPaid }, people, families] = await Promise.all([
+  const [gstRows, tdsRows, { data: taxes }, { data: pfPaid }, people, families, { data: firm }] = await Promise.all([
     allRows<{ entry_type: string; entry_date: string; gst_paise: number | string }>(db, 'gst_rows', ['entry_date', 'entry_id'], mine),
     allRows<{ entry_type: string; entry_date: string; tds_paise: number | string }>(db, 'tds_rows', ['entry_date', 'entry_id'], mine),
     db.from('tax_rows').select('account, amount_paise').eq('firm_id', firmId),
     db.from('tax_rows').select('amount_paise').eq('account', 'pf_paid'),
     loadSalaryPeople(db, today), loadFamilies(db),
+    db.from('firms').select('runs_labour').eq('id', firmId).maybeSingle<{ runs_labour: boolean }>(),
   ]);
   const sum = (rows: { amount_paise: number | string }[] | null) => (rows ?? []).reduce((s, r) => s + Number(r.amount_paise), 0);
   const paid = (account: string) => sum((taxes ?? []).filter((x) => x.account === account));
   const ledgers = people.map((p) => salaryLedger(p.person).filter((m) => m.month <= month));
   return {
-    salary: ledgers.reduce((s, l) => s + Math.max(l.at(-1)?.balance ?? 0, 0), 0),
+    // AJAX machine operators are paid only by the firm that runs the machines.
+    salary: ledgers.filter((_, i) => firm?.runs_labour || !people[i]!.is_operator).reduce((s, l) => s + Math.max(l.at(-1)?.balance ?? 0, 0), 0),
     wages: families.reduce((s, f) => s + Math.max(f.ledger.find((m) => m.month === month)?.balance ?? f.balance, 0), 0),
     gst: taxDue(gstRows.map((r) => ({ month: r.entry_date.slice(0, 7), amount: Number(r.gst_paise) * (r.entry_type === 'client_bill' ? 1 : -1) })), paid('gst_paid'), month),
     tds: taxDue(tdsRows.filter((r) => r.entry_type === 'vendor_bill').map((r) => ({ month: r.entry_date.slice(0, 7), amount: Number(r.tds_paise) })), paid('tds_paid'), month),

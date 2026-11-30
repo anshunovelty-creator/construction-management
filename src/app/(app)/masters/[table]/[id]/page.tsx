@@ -31,6 +31,17 @@ export default async function MasterEditPage({
   const [choices, t] = await Promise.all([loadChoices(db, def.fields), getTranslations()]);
   const defaults = Object.fromEntries(def.fields.map((f) => [f.name, toFormValue(f, row[f.name])]));
   const name = String(row.name ?? row.ref ?? row.code);
+  // A person: what still keeps them from being deleted (their PF switches and opening balance go into the bin with them).
+  const person = profile.role === 'owner' && (slug === 'workers' || slug === 'parties');
+  const count = async (table: string) => (await db.from(table).select('*', { count: 'exact', head: true }).eq('party_id', id)).count ?? 0;
+  const [months = 0, money = 0, days = 0, entries = 0, lines = 0] = person
+    ? await Promise.all(['salary_months', 'salary_money', 'labour_day', 'entries', 'entry_lines'].map(count)) : [];
+  const left = [
+    months > 0 && <li key="months">{t('masters.delete.left.months', { count: months })} <Link href={`/salary/${id}`} className="underline">{t('masters.delete.left.open')}</Link></li>,
+    money > 0 && <li key="money">{t('masters.delete.left.money', { count: money })} <Link href={`/salary/${id}#money`} className="underline">{t('masters.delete.left.open')}</Link></li>,
+    days > 0 && <li key="days">{t('masters.delete.left.days', { count: days })}</li>,
+    (entries > 0 || lines > 0) && <li key="entries">{t('masters.delete.left.entries')}</li>,
+  ].filter(Boolean);
   const usedBy = used && t.has(`masters.delete.usedBy.${used}`) ? t(`masters.delete.usedBy.${used}`) : used;
 
   return (
@@ -56,6 +67,7 @@ export default async function MasterEditPage({
           title={t('masters.delete.title')} warning={t('masters.delete.warning')}
           typeLabel={TYPE_TO_DELETE.has(slug) ? t('masters.delete.typeName', { name }) : undefined}
           confirmLabel={t('masters.delete.confirm', { name })}
+          left={left.length > 0 && <div className="banner bad"><div><p>{t('masters.delete.left.title')}</p><ul className="left-list">{left}</ul></div></div>}
           error={!error ? undefined : error === 'in_use' ? t('masters.delete.inUse', { what: usedBy ?? '' })
             : error === 'name' ? t('masters.delete.wrongName') : t(`errors.${error === 'not_allowed' ? 'not_allowed' : 'save_failed'}`)} />
       ))}

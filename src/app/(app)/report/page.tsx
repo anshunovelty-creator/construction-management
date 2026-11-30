@@ -65,7 +65,7 @@ interface OtherRow {
   on_bill: boolean | null;
 }
 
-type PersonRow = Pick<Person, 'id' | 'name' | 'kind'> & { site_id: string | null; rate_paise: number | null };
+type PersonRow = Pick<Person, 'id' | 'name' | 'kind'> & { site_id: string | null; rate_paise: number | null; is_operator?: boolean };
 
 const ERRORS = new Set(['not_removed']);
 const sum = (rows: { amount_paise: number | string }[]) => rows.reduce((total, r) => total + Number(r.amount_paise), 0);
@@ -111,7 +111,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
     db.from('work_done').select('id, activity, location, measurement, quantity, unit_id, rate_paise, amount_paise, created_by')
       .eq('site_id', site.id).eq('work_date', date).order('created_at').returns<WorkRow[]>(),
     // Staff first, then workers, by name: the order of the site sheet.
-    db.from('parties').select('id, name, kind, rate_paise, site_id').in('kind', ['staff', 'worker']).eq('is_active', true)
+    db.from('parties').select('id, name, kind, rate_paise, site_id, is_operator').in('kind', ['staff', 'worker']).eq('is_active', true)
       .order('kind', { ascending: false }).order('name').returns<PersonRow[]>(),
     // A supervisor cannot read staff in parties: they come with their salary from app_site_staff.
     office ? Promise.resolve({ data: null }) : db.rpc('app_site_staff'),
@@ -152,7 +152,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const marked = new Set(labourRows.map((r) => r.party_id));
   const here = new Set((recent ?? []).map((x) => x.party_id));
   const elsewhere = new Set(((away ?? []) as { party_id: string }[]).map((x) => x.party_id));
-  const unmarked: Person[] = workers.filter((p) => !marked.has(p.id) && (!p.site_id || p.site_id === site.id))
+  // AJAX machine operators are not site staff: never offered (app_site_staff leaves them out for supervisors).
+  const unmarked: Person[] = workers.filter((p) => !marked.has(p.id) && !p.is_operator && (!p.site_id || p.site_id === site.id))
     .map((p) => ({ id: p.id, name: p.name, kind: p.kind, here: p.site_id === site.id || here.has(p.id), elsewhere: elsewhere.has(p.id), rate: p.rate_paise === null ? null : Number(p.rate_paise),
       dayPay: p.rate_paise === null ? null : dayPay(p.kind, Number(p.rate_paise), date) }));
   const isStaff = (r: LabourRow) => person.get(r.party_id)?.kind === 'staff';

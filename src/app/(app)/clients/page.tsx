@@ -7,6 +7,7 @@ import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { sumFigures } from '@/lib/ledger/party';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
+import { firmsDue, loadDues } from '../between/data';
 import { OurFirms } from '../between/our-firms';
 import { showDate } from '../entries/data';
 import { loadFirmClients, MoneyCell, PercentBar, Stat, StatusPill } from '../party/shared';
@@ -18,11 +19,14 @@ export default async function ClientIndexPage() {
   if (!working) return <p className="empty">{t('party.noFirm')}</p>;
   const { firm } = working;
   const db = await createClient();
-  const [clients, { data: all }] = await Promise.all([
+  const [clients, { data: all }, dues] = await Promise.all([
     loadFirmClients(db, firm.id),
     db.from('parties').select('id, name').eq('kind', 'client').eq('is_active', true).order('name'),
+    loadDues(db),
   ]);
   const sum = sumFigures(clients.map((c) => c.f));
+  // What our other firms owe us counts in Remaining to receive too (owner decision 2026-11-30).
+  const fromFirms = firmsDue(dues, firm.id, 'client');
   const gross = clients.reduce((s, c) => s + c.f.gross, 0);
   const deductions = clients.reduce((s, c) => s + c.f.deductions, 0);
   // Clients with no entry in this firm yet are listed hidden: a search finds them, so the first bill can be added.
@@ -44,7 +48,7 @@ export default async function ClientIndexPage() {
           {clients.length > 0 && <div className="stats">
             <Stat label={t('client.total')} value={showPaise(sum.total)} note={t('client.clientCount', { count: clients.length })} />
             <Stat label={t('client.received')} value={showPaise(sum.paid)} note={t('party.percentNote', { percent: sum.percentPaid })} tone="done" />
-            <Stat label={t('client.balance')} value={showPaise(sum.toPay)} note={t('client.balanceNote')} tone="due" />
+            <Stat label={t('client.balance')} value={showPaise(sum.toPay + fromFirms)} note={fromFirms > 0 ? t('client.balanceNoteFirms', { amount: showPaise(fromFirms) }) : t('client.balanceNote')} tone="due" />
             {sum.extra > 0 && <Stat label={t('client.statuses.extra')} value={showPaise(sum.extra)} note={t('client.extraNote')} tone="owe" />}
           </div>}
 
@@ -96,6 +100,13 @@ export default async function ClientIndexPage() {
                 ))}
               </tbody>
               {clients.length > 0 && <tfoot>
+                {fromFirms > 0 && <tr>
+                  <td />
+                  <td>{t('between.ourFirms')}</td>
+                  <td colSpan={5} />
+                  <MoneyCell paise={fromFirms} strong tone="plus" />
+                  <td colSpan={4} />
+                </tr>}
                 <tr>
                   <td />
                   <td>{t('party.grandTotal')}</td>
@@ -104,7 +115,7 @@ export default async function ClientIndexPage() {
                   <MoneyCell paise={deductions} />
                   <MoneyCell paise={sum.total} />
                   <MoneyCell paise={sum.paid} />
-                  <MoneyCell paise={sum.toPay} strong tone="plus" />
+                  <MoneyCell paise={sum.toPay + fromFirms} strong tone="plus" />
                   <MoneyCell paise={sum.extra} strong tone="minus" />
                   <td className="num">{sum.percentPaid}%</td>
                   <td colSpan={2} />
