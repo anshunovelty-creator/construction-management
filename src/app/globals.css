@@ -34,8 +34,8 @@
   --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
   --radius: 10px;
   --radius-sm: 8px;
-  --font-body: 'Inter', 'Segoe UI', system-ui, sans-serif;
-  --font-num: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-body: var(--font-inter), 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-num: var(--font-inter), 'Inter', 'Segoe UI', system-ui, sans-serif;
   --sidebar-w: 248px;
   --tabbar-h: 64px;
   color-scheme: light;

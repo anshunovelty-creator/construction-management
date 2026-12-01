@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from 'next';
+import { Inter } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import './globals.css';
+
+// Served from our own site at build time: no wait on Google before the page can be drawn.
+const inter = Inter({ subsets: ['latin'], axes: ['opsz'], display: 'swap', variable: '--font-inter' });
 
 export const metadata: Metadata = { title: 'Construction Ledger' };
 export const viewport: Viewport = {
@@ -12,15 +16,7 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap"
-        />
-      </head>
+    <html lang="en" className={inter.variable}>
       <body>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
