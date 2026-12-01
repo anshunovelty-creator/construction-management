@@ -15,6 +15,7 @@ import { addPaper, addService, removeService } from '../actions';
 import { PaperPill } from '../paper-pill';
 import { loadMachines } from '../data';
 import { Icon } from '@/components/icons';
+import { SubmitButton } from '@/components/submit-button';
 
 /** One machine: its last service, when the next falls due, every service so far (newest first), and its Insurance, PUC and Fitness. */
 export default async function MachinePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
@@ -83,7 +84,7 @@ export default async function MachinePage({ params, searchParams }: { params: Pr
           <label htmlFor="s-note">{t('machines.note')}</label>
           <input id="s-note" name="note" />
         </div>
-        <div className="labour-form-end"><button type="submit" className="btn">{t('machines.save')}</button></div>
+        <div className="labour-form-end"><SubmitButton className="btn">{t('machines.save')}</SubmitButton></div>
       </form>
 
       <h2>{t('machines.historyTitle')}</h2>
@@ -110,7 +111,7 @@ export default async function MachinePage({ params, searchParams }: { params: Pr
                   <td>{s.note}</td>
                   <td className="no-print">
                     <form action={removeService.bind(null, machine.id, s.id)}>
-                      <button type="submit" className="btn ghost small">{t('machines.remove')}</button>
+                      <SubmitButton className="btn ghost small">{t('machines.remove')}</SubmitButton>
                     </form>
                   </td>
                 </tr>
@@ -180,7 +181,7 @@ export default async function MachinePage({ params, searchParams }: { params: Pr
           <label htmlFor="p-note">{t('machines.note')}</label>
           <input id="p-note" name="note" />
         </div>
-        <div className="labour-form-end"><button type="submit" className="btn">{t('machines.save')}</button></div>
+        <div className="labour-form-end"><SubmitButton className="btn">{t('machines.save')}</SubmitButton></div>
       </form>
 
       {papers.length === 0 ? (
@@ -214,7 +215,7 @@ export default async function MachinePage({ params, searchParams }: { params: Pr
                   <td>{s.note}</td>
                   <td className="no-print">
                     <form action={removeService.bind(null, machine.id, s.id)}>
-                      <button type="submit" className="btn ghost small">{t('machines.remove')}</button>
+                      <SubmitButton className="btn ghost small">{t('machines.remove')}</SubmitButton>
                     </form>
                   </td>
                 </tr>

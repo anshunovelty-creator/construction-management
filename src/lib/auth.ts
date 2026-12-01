@@ -21,17 +21,25 @@ const getUserId = cache(async (): Promise<string | null> => {
   return data?.claims.sub ?? null;
 });
 
-export const getProfile = cache(async (): Promise<Profile | null> => {
+/**
+ * Who is asking, in one request (app_whoami, 2026-12-01): their profile, the firms they may read (A to Z), the firms
+ * assigned to them and the working firm they saved. Asked once per request and shared by everything below.
+ */
+const whoami = cache(async (): Promise<{ profile: Profile | null; firms: Firm[]; assigned: string[]; saved: string | null } | null> => {
   const userId = await getUserId();
   if (!userId) return null;
-  const supabase = await createClient();
-  const { data: profile } = await supabase.from('profiles').select('*').eq('user_id', userId).maybeSingle<Profile>();
+  const { data, error } = await (await createClient()).rpc('app_whoami');
+  if (error) throw new Error(error.message);
+  return data;
+});
+
+export const getProfile = cache(async (): Promise<Profile | null> => {
+  const profile = (await whoami())?.profile;
   return profile?.is_active ? profile : null;
 });
 
-/** Every firm this person may read, A to Z. One lookup per request, shared by the firm switcher and labourFirmElsewhere. */
-const allFirms = cache(async (): Promise<Firm[]> =>
-  (await (await createClient()).from('firms').select('id, name, runs_labour').order('name').returns<Firm[]>()).data ?? []);
+/** Every firm this person may read, A to Z. Shared by the firm switcher and labourFirmElsewhere. */
+const allFirms = async (): Promise<Firm[]> => (await whoami())?.firms ?? [];
 
 export interface WorkingFirm {
   /** The firms this person may work in, A to Z. */
@@ -45,19 +53,10 @@ export interface WorkingFirm {
  * Null for supervisors and for office staff with no firm assigned. One lookup per request.
  */
 export const getWorkingFirm = cache(async (): Promise<WorkingFirm | null> => {
-  const userId = await getUserId();
-  if (!userId) return null;
-  const db = await createClient();
-  // Asked for alongside the profile, not after it: one trip to the database instead of two on every page.
-  const [profile, firms, { data: assigned }, { data: saved }] = await Promise.all([
-    getProfile(),
-    allFirms(),
-    db.from('user_firms').select('firm_id').eq('user_id', userId),
-    db.from('working_firms').select('firm_id').eq('user_id', userId).maybeSingle(),
-  ]);
-  if (!profile || profile.role === 'supervisor' || profile.role === 'labour') return null;
-  const allowed = allowedFirms(profile.role, firms, (assigned ?? []).map((r) => r.firm_id as string));
-  const firm = pickWorkingFirm(allowed, saved?.firm_id as string | undefined);
+  const [who, profile] = await Promise.all([whoami(), getProfile()]);
+  if (!who || !profile || profile.role === 'supervisor' || profile.role === 'labour') return null;
+  const allowed = allowedFirms(profile.role, who.firms, who.assigned);
+  const firm = pickWorkingFirm(allowed, who.saved ?? undefined);
   return firm ? { firms: allowed, firm } : null;
 });
 

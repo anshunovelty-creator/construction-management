@@ -1,6 +1,7 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
+import { NAMES_TAG } from '@/app/(app)/entries/data';
 import { redirect } from 'next/navigation';
 import type { FormState } from '@/components/form';
 import { quantityToMilli } from '@/lib/ledger/bill-items';
@@ -55,6 +56,7 @@ export async function saveMaster(slug: string, id: string | null, _state: FormSt
     const duplicate = error.code === '23505';
     return { errors: { _form: duplicate ? 'duplicate' : 'save_failed' }, detail: duplicate ? undefined : error.message, values };
   }
+  updateTag(NAMES_TAG); // a firm, party, site or account may have been added or renamed
   if (slug === 'money-accounts' && !id && added) {
     if (opening) {
       const { error: refused } = await db.rpc('app_post_entry', { p_entry: openingMoneyBalance({ account: { id: added.id, kind: added.kind, firmId: added.firm_id }, ...opening }) });
@@ -84,6 +86,7 @@ export async function deleteMaster(slug: string, id: string, data: FormData): Pr
   }
   const refused = await moveToBin(slug as BinKind, id);
   if (refused) redirect(`/masters/${slug}/${id}?${refusalQuery(refused)}`);
+  updateTag(NAMES_TAG);
   revalidatePath('/', 'layout');
   redirect(`/masters/${slug}?binned=1`);
 }

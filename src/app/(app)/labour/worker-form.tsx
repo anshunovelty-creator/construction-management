@@ -1,5 +1,6 @@
 import type { getTranslations } from 'next-intl/server';
 import type { LabourWorker } from './data';
+import { SubmitButton } from '@/components/submit-button';
 
 type T = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -79,7 +80,7 @@ export function WorkerForm({ action, worker, rate, charge, today, head, families
         </div>
       )}
       {worker && <label className="check-line"><input type="checkbox" name="is_active" defaultChecked={worker.is_active} /> {t('labour.active')}</label>}
-      <div className="labour-form-end"><button type="submit" className="btn">{t('labour.save')}</button></div>
+      <div className="labour-form-end"><SubmitButton className="btn">{t('labour.save')}</SubmitButton></div>
     </form>
   );
 }

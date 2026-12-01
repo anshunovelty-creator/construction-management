@@ -15,6 +15,7 @@ import { pickMonth, showMonth } from '../data';
 import { confirmSupplied, savePlaces } from './actions';
 import { loadConfirmed, loadSupplied } from './data';
 import { PlacesForm } from './places-form';
+import { SubmitButton } from '@/components/submit-button';
 
 const ERRORS = new Set(['date', 'no_labour_firm', 'unplaced', 'need_both', 'not_saved']);
 
@@ -138,7 +139,7 @@ export default async function LabourSuppliedPage({ searchParams }: { searchParam
             </table>
           </div>
           {unplaced.length > 0 && <p className="banner bad">{t('supplied.unplaced', { count: String(unplaced.length), names: workers.filter((w) => unplaced.includes(w.id)).slice(0, 5).map((w) => w.name).join(', ') })}</p>}
-          {ours.length > 0 && supplier && <button type="submit" className="btn big" disabled={unplaced.length > 0}>{t('supplied.confirm', { month: showMonth(month) })}</button>}
+          {ours.length > 0 && supplier && <SubmitButton className="btn big" disabled={unplaced.length > 0}>{t('supplied.confirm', { month: showMonth(month) })}</SubmitButton>}
         </form>
       )}
     </>

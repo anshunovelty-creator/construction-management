@@ -10,6 +10,7 @@ import { loadNames, showDate, showMoment, todayInIndia } from '../entries/data';
 import { showMonth } from '../labour/data';
 import { loadAccounts, type BankMatch, type MoneyRow } from '../bankbook/data';
 import { lockMonth, unlockMonth } from './actions';
+import { SubmitButton } from '@/components/submit-button';
 
 /** Every check for a month on one page, then the lock: after it nothing dated in the month or before can be added or changed. */
 export default async function CloseMonthPage({ searchParams }: { searchParams: Promise<{ month?: string; error?: string }> }) {
@@ -21,8 +22,12 @@ export default async function CloseMonthPage({ searchParams }: { searchParams: P
   const db = await createClient();
   // Each account's month-end balance needs only the accounts, so it starts as soon as they come, not after everything.
   const [[accounts, ends], firms, dues, names, { data: locks }, { data: statements }, { data: counts }, { data: unknown }, { data: proof }] = await Promise.all([
-    loadAccounts(db).then(async (accounts) => [accounts, await Promise.all(accounts.filter((a) => a.firm_id).map((a) =>
-      db.from('money_rows').select('money_account_id, balance_paise').eq('money_account_id', a.id).lte('entry_date', end).order('position', { ascending: false }).limit(1).maybeSingle<MoneyRow>()))] as const),
+    // What every account held at the month's end, in one request (app_money_at).
+    Promise.all([loadAccounts(db), db.rpc('app_money_at', { p_date: end })]).then(([accounts, { data, error }]) => {
+      if (error) throw new Error(error.message);
+      const at = (data ?? {}) as Record<string, number>;
+      return [accounts, accounts.filter((a) => a.firm_id).map((a) => ({ data: a.id in at ? { money_account_id: a.id, balance_paise: at[a.id]! } as MoneyRow : null }))] as const;
+    }),
     loadFirms(db), loadDues(db), loadNames(db),
     db.from('books_locks').select('locked_through, actor, reason, created_at').order('id', { ascending: false }).limit(12),
     db.from('bank_match').select('*').eq('statement_date', end).returns<BankMatch[]>(),
@@ -91,13 +96,13 @@ export default async function CloseMonthPage({ searchParams }: { searchParams: P
           <form action={unlockMonth.bind(null, month)} className="card labour-form">
             <p>{t('close.isLocked', { month: showMonth(month) })}</p>
             <div className="field"><label htmlFor="u-reason">{t('close.unlockReason')}</label><input id="u-reason" name="reason" required /></div>
-            <div className="labour-form-end"><button type="submit" className="btn ghost">{t('close.unlock', { month: showMonth(month) })}</button></div>
+            <div className="labour-form-end"><SubmitButton className="btn ghost">{t('close.unlock', { month: showMonth(month) })}</SubmitButton></div>
           </form>
         ) : (
           <form action={lockMonth.bind(null, month)} className="card">
             <p>{t('close.lockHint', { date: showDate(end) })}</p>
             {left > 0 && <p className="hint minus">{t('close.lockAnyway', { count: left })}</p>}
-            <button type="submit" className={`btn big${left ? ' ghost' : ''}`}>{t('close.lock', { month: showMonth(month) })}</button>
+            <SubmitButton className={`btn big${left ? ' ghost' : ''}`}>{t('close.lock', { month: showMonth(month) })}</SubmitButton>
           </form>
         )}
       </div>

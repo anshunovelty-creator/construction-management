@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { ListLink } from '@/components/list-link';
 import { SearchSelect } from '@/components/search-select';
@@ -66,15 +67,78 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   if (!working) return <p className="empty">{t('party.noFirm')}</p>;
   const { firm } = working;
   const db = await createClient();
-  const [names, { data: parties }, { data: sites }] = await Promise.all([
-    loadNames(db),
+  // The names the statement needs start loading now; the picker shows as soon as the party and site lists come,
+  // and the statement fills in below it (streamed) when its rows come.
+  const names = loadNames(db);
+  const [{ data: parties }, { data: sites }] = await Promise.all([
     db.from('parties').select('id, name, kind').in('kind', ['vendor', 'client']).order('name'),
     db.from('sites').select('id, name').order('name'),
   ]);
   const party = kind === 'party' ? (parties ?? []).find((p) => p.id === id) : undefined;
   const site = kind === 'site' ? (sites ?? []).find((s) => s.id === id) : undefined;
   const subject = party?.name ?? site?.name;
+  const monthLink = (shift: number) => {
+    const m = monthOf(from || todayInIndia(), shift);
+    return `/ledger?of=${encodeURIComponent(of)}&from=${m.from}&to=${m.to}`;
+  };
+  const fileName = subject ? `${t('ledger.titleOf', { name: subject })} - ${firm.name}` : undefined;
 
+  return (
+    <>
+      <div className="ledger-head no-print">
+        <h1>{t('ledger.title')}</h1>
+        {subject && <PrintButton label={t('ledger.print')} title={fileName} />}
+      </div>
+
+      <form className="card ledger-filters no-print" method="get">
+        <div className="field">
+          <label htmlFor="ledger-of">{t('ledger.of')}</label>
+          <SearchSelect id="ledger-of" name="of" defaultValue={of} required placeholder={t('ledger.pick')} options={[
+            ...(parties ?? []).map((p) => ({ value: `party:${p.id}`, label: p.name, group: t(`ledger.groups.${p.kind as 'vendor' | 'client'}`) })),
+            ...(sites ?? []).map((x) => ({ value: `site:${x.id}`, label: x.name, group: t('ledger.groups.site') })),
+          ]} />
+        </div>
+        <div className="field">
+          <label htmlFor="ledger-from">{t('ledger.from')}</label>
+          <input id="ledger-from" type="date" name="from" defaultValue={from} />
+        </div>
+        <div className="field">
+          <label htmlFor="ledger-to">{t('ledger.to')}</label>
+          <input id="ledger-to" type="date" name="to" defaultValue={to} />
+        </div>
+        <button type="submit" className="btn">{t('ledger.show')}</button>
+        {of && (
+          <div className="day-picker">
+            {(from || to) && <Link href={`/ledger?of=${encodeURIComponent(of)}`} className="btn ghost">{t('ledger.allTransactions')}</Link>}
+            <Link href={monthLink(-1)} className="btn ghost" aria-label={t('ledger.prevMonth')}><Icon name="chevronLeft" /> {t('ledger.prevMonth')}</Link>
+            <Link href={monthLink(1)} className="btn ghost" aria-label={t('ledger.nextMonth')}>{t('ledger.nextMonth')} <Icon name="chevronRight" /></Link>
+          </div>
+        )}
+      </form>
+
+      {!subject ? (
+        <p className="card empty">{of ? t('ledger.notFound') : t('ledger.hint')}</p>
+      ) : (
+        <Suspense key={`${of}/${from}/${to}`} fallback={<div className="skeleton" role="status" aria-label={t('common.loading')}><span className="sk sk-table" /></div>}>
+          <Statement firm={firm} id={id} party={party} site={site} subject={subject} from={from} to={to} names={names} />
+        </Suspense>
+      )}
+    </>
+  );
+}
+
+/** The statement itself: its rows, opening, totals and closing. Streamed in under the picker. */
+async function Statement({ firm, id, party, site, subject, from, to, names: loading }: {
+  firm: { id: string; name: string };
+  id: string;
+  party?: { kind: string };
+  site?: { id: string };
+  subject: string;
+  from: string;
+  to: string;
+  names: ReturnType<typeof loadNames>;
+}) {
+  const [db, names, t] = await Promise.all([createClient(), loading, getTranslations()]);
   let rows: Line[] = [];
   if (party?.kind === 'vendor') {
     const { data, error } = await db.from('party_rows').select('*').eq('firm_id', firm.id).eq('party_id', id)
@@ -133,10 +197,6 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   }
 
   const s = buildStatement(rows, from, to);
-  const monthLink = (shift: number) => {
-    const m = monthOf(from || todayInIndia(), shift);
-    return `/ledger?of=${encodeURIComponent(of)}&from=${m.from}&to=${m.to}`;
-  };
   const side = party?.kind ?? 'site';
   const drCr = (paise: number) => (paise === 0 ? showPaise(0) : `${showPaise(Math.abs(paise))} ${paise > 0 ? t('ledger.dr') : t('ledger.cr')}`);
   // Dr/Cr alone does not say who owes whom, so a vendor's or client's balance also says it in words and colour.
@@ -157,44 +217,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
     ? t('ledger.period', { from: from ? showDate(from) : t('ledger.start'), to: showDate(to || todayInIndia()) })
     : t('ledger.allEntries', { to: showDate(todayInIndia()) });
 
-  const fileName = subject ? `${t('ledger.titleOf', { name: subject })} - ${firm.name}` : undefined;
-
   return (
-    <>
-      <div className="ledger-head no-print">
-        <h1>{t('ledger.title')}</h1>
-        {subject && <PrintButton label={t('ledger.print')} title={fileName} />}
-      </div>
-
-      <form className="card ledger-filters no-print" method="get">
-        <div className="field">
-          <label htmlFor="ledger-of">{t('ledger.of')}</label>
-          <SearchSelect id="ledger-of" name="of" defaultValue={of} required placeholder={t('ledger.pick')} options={[
-            ...(parties ?? []).map((p) => ({ value: `party:${p.id}`, label: p.name, group: t(`ledger.groups.${p.kind as 'vendor' | 'client'}`) })),
-            ...(sites ?? []).map((x) => ({ value: `site:${x.id}`, label: x.name, group: t('ledger.groups.site') })),
-          ]} />
-        </div>
-        <div className="field">
-          <label htmlFor="ledger-from">{t('ledger.from')}</label>
-          <input id="ledger-from" type="date" name="from" defaultValue={from} />
-        </div>
-        <div className="field">
-          <label htmlFor="ledger-to">{t('ledger.to')}</label>
-          <input id="ledger-to" type="date" name="to" defaultValue={to} />
-        </div>
-        <button type="submit" className="btn">{t('ledger.show')}</button>
-        {of && (
-          <div className="day-picker">
-            {(from || to) && <Link href={`/ledger?of=${encodeURIComponent(of)}`} className="btn ghost">{t('ledger.allTransactions')}</Link>}
-            <Link href={monthLink(-1)} className="btn ghost" aria-label={t('ledger.prevMonth')}><Icon name="chevronLeft" /> {t('ledger.prevMonth')}</Link>
-            <Link href={monthLink(1)} className="btn ghost" aria-label={t('ledger.nextMonth')}>{t('ledger.nextMonth')} <Icon name="chevronRight" /></Link>
-          </div>
-        )}
-      </form>
-
-      {!subject ? (
-        <p className="card empty">{of ? t('ledger.notFound') : t('ledger.hint')}</p>
-      ) : (
         <article className="ledger-paper">
           <header className="paper-head">
             <div>
@@ -270,7 +293,5 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
             </table>
           </div>
         </article>
-      )}
-    </>
   );
 }

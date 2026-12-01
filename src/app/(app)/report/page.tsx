@@ -1,17 +1,19 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { AccountOptions } from '@/components/account-options';
 import { LabourForm, NoteForm, OtherCostForm, type Person } from '@/components/labour-form';
 import { MaterialUseForm } from '@/components/material-use-form';
 import { SearchSelect } from '@/components/search-select';
 import { WorkDoneForm } from '@/components/work-done-form';
-import { getWorkingFirm, requireProfile } from '@/lib/auth';
+import { getWorkingFirm, requireProfile, type Profile, type WorkingFirm } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
 import { byWork, QTY, stockLines, valueOf, type Bought, type Used } from '@/lib/stock';
 import { createClient } from '@/lib/supabase/server';
 import { lineSerial, type Measure } from '@/lib/work';
 import { dayPay } from '@/lib/wages';
 import { payAccounts } from '../pay/data';
+import type { Account } from '../bankbook/data';
 import { Stat } from '../party/shared';
 import { showDate, todayInIndia } from '../entries/data';
 import { addLabour, addMaterialUse, addOtherCost, addWorkDone, payCost, removeReportLine, saveReportNote } from './actions';
@@ -21,6 +23,7 @@ import { PrintButton } from '@/components/print-button';
 import { Help } from '@/components/help';
 import { ReportParts } from '@/components/report-parts';
 import { PrintSheet, type SheetData } from './print-sheet';
+import { SubmitButton } from '@/components/submit-button';
 
 interface UseRow extends Used {
   rate_paise: number | string | null;
@@ -102,6 +105,60 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const sites = (allSites ?? []).filter((s) => !mine || mine.has(s.id));
   if (sites.length === 0) return <p className="empty">{t('report.noSites')}</p>;
   const site = sites.find((s) => s.id === params.site) ?? sites[0]!;
+  const dayLink = (days: number) => `/report?site=${site.id}&date=${shiftDate(date, days)}`;
+
+  return (
+    <>
+      <div className="no-print">
+      <div className="ledger-head">
+        <div>
+          <h1>{t('report.title')}</h1>
+        </div>
+        <PrintButton label={t('report.print')} title={`${t('report.title')} - ${site.name} - ${showDate(date)}`} />
+      </div>
+      <Help className="lede" title={t('report.help')}>{t('report.lede')}</Help>
+
+      {/* Picking a site or a day opens it straight away; the keys reset the boxes when a day arrow is used. */}
+      <AutoForm action="/report" className="card report-bar">
+        <label className="activity-field grow">
+          <span>{t('report.site')}</span>
+          <SearchSelect key={site.id} name="site" defaultValue={site.id} required submitOnPick options={sites.map((s) => ({ value: s.id, label: s.name }))} />
+        </label>
+        <div className="activity-field">
+          <span>{t('report.date')}</span>
+          <div className="day-picker">
+            <Link href={dayLink(-1)} className="btn ghost icon-btn" aria-label={t('report.prevDay')}><Icon name="chevronLeft" /></Link>
+            <input key={date} type="date" name="date" defaultValue={date} max={today} required aria-label={t('report.date')} />
+            {date < today && <Link href={dayLink(1)} className="btn ghost icon-btn" aria-label={t('report.nextDay')}><Icon name="chevronRight" /></Link>}
+          </div>
+        </div>
+      </AutoForm>
+
+      </div>
+      {/* The day's totals and parts fill in (streamed) under the picker; a new site or day shows the placeholder again. */}
+      <Suspense key={`${site.id}/${date}`} fallback={<div className="skeleton" role="status" aria-label={t('common.loading')}><span className="sk sk-card" /><span className="sk sk-table" /></div>}>
+        <ReportBody profile={profile} site={site} date={date} today={today} error={params.error} materials={materials ?? []} units={units ?? []} workingAndAccounts={workingAndAccounts} />
+      </Suspense>
+    </>
+  );
+}
+
+type Materials = { id: string; name: string; is_active: boolean; item_kind: string; unit: { name: string } | null }[];
+type Units = { id: string; name: string; measure: string; is_active: boolean }[];
+
+/** The chosen site's day: totals, the five parts and the printed sheet. */
+async function ReportBody({ profile, site, date, today, error: errorParam, materials, units, workingAndAccounts }: {
+  profile: Profile;
+  site: { id: string; name: string };
+  date: string;
+  today: string;
+  error?: string;
+  materials: Materials;
+  units: Units;
+  workingAndAccounts: Promise<readonly [WorkingFirm | null, Account[]]>;
+}) {
+  const office = profile.role !== 'supervisor';
+  const [db, t] = await Promise.all([createClient(), getTranslations()]);
   const material = new Map((materials ?? []).map((m) => [m.id, m]));
   const unitOf = (id: string) => material.get(id)?.unit?.name ?? '';
   const unitName = new Map((units ?? []).map((u) => [u.id as string, u.name as string]));
@@ -179,7 +236,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
     activities.at(-1)!.total += Number(r.amount_paise);
   }
 
-  const error = params.error && (ERRORS.has(params.error) ? t(`report.errors.${params.error}`) : params.error);
+  const error = errorParam && (ERRORS.has(errorParam) ? t(`report.errors.${errorParam}`) : errorParam);
   const unitChoices = (units ?? []).filter((u) => u.is_active)
     .map((u) => ({ id: u.id as string, name: u.name as string, measure: u.measure as Measure }));
   // Only stock is used up on a site; assets and rented things are not offered.
@@ -196,7 +253,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const canRemove = (createdBy: string) => office || createdBy === profile.user_id;
   const remove = (table: 'material_use' | 'work_done' | 'labour_day' | 'other_cost', id: string) => (
     <form action={removeReportLine.bind(null, table, id, site.id, date)}>
-      <button type="submit" className="btn ghost small icon-btn" aria-label={t('report.remove')}><Icon name="close" size={16} /></button>
+      <SubmitButton className="btn ghost small icon-btn" aria-label={t('report.remove')}><Icon name="close" size={16} /></SubmitButton>
     </form>
   );
   const dayLink = (days: number) => `/report?site=${site.id}&date=${shiftDate(date, days)}`;
@@ -228,30 +285,6 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <div className="no-print">
-      <div className="ledger-head">
-        <div>
-          <h1>{t('report.title')}</h1>
-        </div>
-        <PrintButton label={t('report.print')} title={`${t('report.title')} - ${site.name} - ${showDate(date)}`} />
-      </div>
-      <Help className="lede" title={t('report.help')}>{t('report.lede')}</Help>
-
-      {/* Picking a site or a day opens it straight away; the keys reset the boxes when a day arrow is used. */}
-      <AutoForm action="/report" className="card report-bar">
-        <label className="activity-field grow">
-          <span>{t('report.site')}</span>
-          <SearchSelect key={site.id} name="site" defaultValue={site.id} required submitOnPick options={sites.map((s) => ({ value: s.id, label: s.name }))} />
-        </label>
-        <div className="activity-field">
-          <span>{t('report.date')}</span>
-          <div className="day-picker">
-            <Link href={dayLink(-1)} className="btn ghost icon-btn" aria-label={t('report.prevDay')}><Icon name="chevronLeft" /></Link>
-            <input key={date} type="date" name="date" defaultValue={date} max={today} required aria-label={t('report.date')} />
-            {date < today && <Link href={dayLink(1)} className="btn ghost icon-btn" aria-label={t('report.nextDay')}><Icon name="chevronRight" /></Link>}
-          </div>
-        </div>
-      </AutoForm>
-
       <div className="report-stats">
         <Stat label={t('report.workTotal')} value={showPaise(workTotal)} note={t('report.lines', { n: workRows.length })} tone="done" />
         <Stat label={t('report.costTotal')} value={showPaise(costTotal)} note={t('report.costNote')} />
@@ -492,7 +525,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
                             <select name="account" required defaultValue="" aria-label={t('report.other.paidFrom')}><option value="">{t('bankbook.popup.pick')}</option><AccountOptions accounts={accounts} /></select>
                             <input name="charges" inputMode="decimal" autoComplete="off" placeholder={t('fields.charges')} aria-label={t('fields.charges')} className="charges-box" />
                             <input type="date" name="date" required defaultValue={today} max={today} aria-label={t('fields.entry_date')} />
-                            <button type="submit" className="btn small">{t('payList.party.button')}</button>
+                            <SubmitButton className="btn small">{t('payList.party.button')}</SubmitButton>
                           </form>
                         </details>
                       )}</td>

@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { sameName } from '@/lib/delete';
+import { SubmitButton } from '@/components/submit-button';
 
 /**
  * "Delete" at the foot of a change page. Closed until tapped. An important record (`typeLabel` given) must have its
@@ -33,7 +34,7 @@ export function DeleteBox({ action, name, title, warning, typeLabel, confirmLabe
             <input name="confirm" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={name} />
           </label>
         )}
-        <button type="submit" className="btn danger" disabled={Boolean(typeLabel) && !sameName(typed, name)}>{confirmLabel}</button>
+        <SubmitButton className="btn danger" disabled={Boolean(typeLabel) && !sameName(typed, name)}>{confirmLabel}</SubmitButton>
       </form>
     </details>
   );

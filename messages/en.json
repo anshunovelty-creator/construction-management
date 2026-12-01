@@ -385,7 +385,8 @@
     "none": "—",
     "choose": "Choose…",
     "optional": "(optional)",
-    "back": "Back"
+    "back": "Back",
+    "loading": "Loading…"
   },
   "plain": {
     "vendorPayable": "{firm} owes {vendor}",
@@ -1241,7 +1242,8 @@
       "notPaid": "Not paid yet (bill will come)",
       "paid": "Paid",
       "payNow": "Pay"
-    }
+    },
+    "savingLines": "Saving {n, plural, one {# line} other {# lines}}… you can type the next ones."
   },
   "tds": {
     "title": "TDS record",

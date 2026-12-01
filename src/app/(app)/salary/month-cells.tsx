@@ -5,7 +5,8 @@ import { useActionState, useRef, useState } from 'react';
 import { asRupees, toPaise } from '@/components/form';
 import { useUnsaved } from '@/components/unsaved';
 import { salaryFor } from '@/lib/labour';
-import { showPaise } from '@/lib/money';
+import { roundOffSmall, showPaise } from '@/lib/money';
+import { BalanceCell, MoneyCell } from '../party/shared';
 import type { MonthState } from './actions';
 
 /** The Skill sheet's form. A save stays on the page, so a mistake loses nothing typed. */
@@ -31,8 +32,16 @@ export function MonthForm({ action, children }: { action: (state: MonthState, da
  * report's price, not what they are paid, so it is not used. The salary fills in from the pay per day (OT at a day ÷ 8)
  * and can be typed over. What is taken off and left is worked out once saved.
  */
-export function MonthCells({ id, name, pay, days, ot, salary }: { id: string; name: string; pay: number; days: number; ot: number; salary: number }) {
+export function MonthCells({ id, name, pay, days, ot, salary, pfBp, advance, deduction, before, paid, pfSwitch }: {
+  id: string; name: string; pay: number; days: number; ot: number; salary: number;
+  /** The PF rate this month in basis points, 0 when PF is not cut for them. */
+  pfBp: number;
+  advance: number; deduction: number; before: number; paid: number;
+  /** The PF on/off switch for this person, drawn by the page. */
+  pfSwitch: React.ReactNode;
+}) {
   const t = useTranslations('salary');
+  const tAll = useTranslations();
   const start = { pay: pay ? asRupees(pay) : '', days: days ? String(days) : '', ot: ot ? String(ot) : '', salary: salary ? asRupees(salary) : '' };
   const [typed, setTyped] = useState(start);
   const worksOut = (v: typeof start) => salaryFor(Number(v.days) || 0, Number(v.ot) || 0, toPaise(v.pay));
@@ -43,6 +52,9 @@ export function MonthCells({ id, name, pay, days, ot, salary }: { id: string; na
     const fill = patch.salary === undefined && toPaise(next.pay) > 0 && (patch.pay === undefined || worksOut(next) > 0);
     setTyped(fill ? { ...next, salary: worksOut(next) ? asRupees(worksOut(next)) : '' } : next);
   };
+  const salaryNow = toPaise(typed.salary);
+  const pf = Math.round((salaryNow * pfBp) / 10_000);
+  const net = salaryNow - pf - advance - deduction;
   const changed = Number(typed.days) !== days || Number(typed.ot) !== ot || toPaise(typed.salary) !== salary || toPaise(typed.pay) !== pay;
   const number = (field: 'days' | 'ot', label: string, max: number) => (
     <td className="num typed">
@@ -65,6 +77,19 @@ export function MonthCells({ id, name, pay, days, ot, salary }: { id: string; na
         <input type="hidden" name={`${id}:name`} value={name} />
         {changed && <input type="hidden" name="changed" value={id} />}
       </td>
+      {/* Worked out as the salary is typed, the same way the server does once it is saved (salaryFigures, salaryRow). */}
+      <td className="num">
+        <span className="pf-cell">
+          {pf ? showPaise(pf) : <span className="muted">–</span>}
+          {pfSwitch}
+        </span>
+      </td>
+      <MoneyCell paise={advance} />
+      <MoneyCell paise={deduction} />
+      <MoneyCell paise={net} strong />
+      <BalanceCell paise={before} t={tAll} />
+      <MoneyCell paise={paid} />
+      <BalanceCell paise={roundOffSmall(before + net - paid)} t={tAll} />
     </>
   );
 }

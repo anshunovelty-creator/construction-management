@@ -5,6 +5,7 @@ import { QTY } from '@/lib/stock';
 import { createClient } from '@/lib/supabase/server';
 import { deleteMix, saveMix } from '../actions';
 import { MixForm } from './mix-form';
+import { SubmitButton } from '@/components/submit-button';
 
 interface MixRow {
   id: string;
@@ -87,7 +88,7 @@ export default async function MixesPage({ searchParams }: { searchParams: Promis
           <summary>{t('mixes.delete.title')}</summary>
           <p className="hint">{t('mixes.delete.warning')}</p>
           <form action={deleteMix.bind(null, editing.id)}>
-            <button type="submit" className="btn danger">{t('mixes.delete.confirm', { name: editing.name })}</button>
+            <SubmitButton className="btn danger">{t('mixes.delete.confirm', { name: editing.name })}</SubmitButton>
           </form>
         </details>
       )}

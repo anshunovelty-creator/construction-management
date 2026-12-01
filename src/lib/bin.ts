@@ -1,3 +1,5 @@
+import { updateTag } from 'next/cache';
+import { NAMES_TAG } from '@/app/(app)/entries/data';
 import { createClient } from '@/lib/supabase/server';
 
 /** Where a deleted record came from, as `app_bin_delete` knows it. Firms are not here: they are never deleted. */
@@ -13,7 +15,10 @@ export type BinRefusal = { error: 'in_use'; used: string } | { error: 'has_month
  */
 export async function moveToBin(kind: BinKind, id: string): Promise<BinRefusal | null> {
   const { error } = await (await createClient()).rpc('app_bin_delete', { p_kind: kind, p_id: id });
-  if (!error) return null;
+  if (!error) {
+    updateTag(NAMES_TAG); // a party, site or account may have gone from the name lists
+    return null;
+  }
   if (error.code === '23503') return { error: 'in_use', used: error.details?.match(/from table "(\w+)"/)?.[1] ?? 'other' };
   if (error.message === 'has_months' || error.message === 'not_allowed' || error.message === 'not_found') return { error: error.message };
   return { error: 'save_failed' };

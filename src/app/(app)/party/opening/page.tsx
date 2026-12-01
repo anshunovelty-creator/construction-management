@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server';
 import { showDate, todayInIndia } from '../../entries/data';
 import { saveOpening } from './actions';
 import { loadOpenings } from './data';
+import { SubmitButton } from '@/components/submit-button';
 
 const ERRORS = new Set(['amount', 'date', 'reason', 'many', 'not_saved']);
 
@@ -62,7 +63,7 @@ export default async function PartyOpeningPage({ searchParams }: { searchParams:
                 <input id="o-reason" name="reason" required />
               </div>
             )}
-            <div className="labour-form-end"><button type="submit" className="btn">{t('labour.save')}</button></div>
+            <div className="labour-form-end"><SubmitButton className="btn">{t('labour.save')}</SubmitButton></div>
           </form>
           {opening && (
             <form action={save} className="card labour-form">
@@ -71,7 +72,7 @@ export default async function PartyOpeningPage({ searchParams }: { searchParams:
                 <label htmlFor="r-reason">{t('bankbook.opening.removeReason')}</label>
                 <input id="r-reason" name="reason" required />
               </div>
-              <div className="labour-form-end"><button type="submit" className="btn ghost">{t('labour.opening.remove')}</button></div>
+              <div className="labour-form-end"><SubmitButton className="btn ghost">{t('labour.opening.remove')}</SubmitButton></div>
             </form>
           )}
         </>

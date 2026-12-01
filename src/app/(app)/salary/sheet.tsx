@@ -6,7 +6,7 @@ import { OtherFirm } from '@/components/other-firm';
 import { getWorkingFirm, labourFirmElsewhere, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
-import { payPerDay, pfCut, salaryPeriod, salaryRow, type PersonKind } from '@/lib/wages';
+import { payPerDay, pfCut, pfRate, salaryPeriod, salaryRow, type PersonKind } from '@/lib/wages';
 import { showDate, todayInIndia } from '../entries/data';
 import { BalanceCell, MoneyCell } from '../party/shared';
 import { payAccounts } from '../pay/data';
@@ -92,8 +92,11 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
               </td>
               {labour ? (
                 <MonthCells key={`${period.month}/${r.days}/${r.otHours}/${r.salary}/${payPerDay(r.person.months, pfMonth)}`} id={r.id} name={r.name}
-                  pay={payPerDay(r.person.months, pfMonth)} days={r.days} ot={r.otHours} salary={r.salary} />
-              ) : <MoneyCell paise={r.salary} />}
+                  pay={payPerDay(r.person.months, pfMonth)} days={r.days} ot={r.otHours} salary={r.salary}
+                  pfBp={r.cut ? pfRate(r.person.pfRates, pfMonth) : 0} advance={r.advance} deduction={r.deduction} before={r.before} paid={r.paid}
+                  pfSwitch={<PfSwitch ids={[r.id]} month={pfMonth} cut={r.cut}
+                    labelOn={t('salary.pfOn', { name: r.name, month: pfMonth })} labelOff={t('salary.pfOff', { name: r.name, month: pfMonth })} />} />
+              ) : <><MoneyCell paise={r.salary} />
               <td className="num">
                 <span className="pf-cell">
                   {r.pf ? showPaise(r.pf) : <span className="muted">–</span>}
@@ -106,7 +109,7 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
               <MoneyCell paise={r.net} strong />
               <BalanceCell paise={r.before} t={t} />
               <MoneyCell paise={r.paid} />
-              <BalanceCell paise={r.balance} t={t} />
+              <BalanceCell paise={r.balance} t={t} /></>}
             </tr>
           ))}
         </tbody>

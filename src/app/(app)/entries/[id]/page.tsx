@@ -12,6 +12,7 @@ import { cancelEntry, sortOut } from '../actions';
 import { loadNames, showDate, showMoment, todayInIndia } from '../data';
 import { BackLink } from '@/components/back-link';
 import { Icon } from '@/components/icons';
+import { SubmitButton } from '@/components/submit-button';
 
 interface Entry {
   id: string;
@@ -186,7 +187,7 @@ export default async function EntryPage({
                   <input id="reason" name="reason" required />
                 </div>
                 <div className="row-buttons">
-                  <button type="submit" className="btn ghost">{t('entries.cancel')}</button>
+                  <SubmitButton className="btn ghost">{t('entries.cancel')}</SubmitButton>
                 </div>
                 <p className="hint">{t('entries.cancelHint')}</p>
               </form>

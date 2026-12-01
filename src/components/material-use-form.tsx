@@ -8,6 +8,7 @@ import { Help } from '@/components/help';
 import { Icon } from '@/components/icons';
 import { NewMaterial } from '@/components/new-material';
 import { SearchSelect } from '@/components/search-select';
+import { useSending } from '@/components/sending';
 import { onPhone, useUnsaved } from '@/components/unsaved';
 import type { Choice } from '@/lib/masters/registry';
 
@@ -98,14 +99,17 @@ export function MaterialUseForm({
   useEffect(() => {
     if (onPhone()) setLines((all) => (all.every(isEmpty) ? all.slice(0, 1) : all));
   }, [state.saved]);
-  useEffect(() => {
-    if (state.saved) {
-      setLines(onPhone() ? [emptyLine()] : [emptyLine(), emptyLine(), emptyLine()]);
-      setDone({});
-    }
-  }, [state.saved]);
+  // Save clears the lines at once and saves in the background; refused, they come back (before anything typed since).
+  const { sending, submit } = useSending({
+    typed: { lines, done }, answer: state, save: formAction,
+    clear: () => { setLines(onPhone() ? [emptyLine()] : [emptyLine(), emptyLine(), emptyLine()]); setDone({}); },
+    restore: (sent) => {
+      setLines((now) => [...sent.lines, ...now.filter((x) => !isEmpty(x))]);
+      setDone((now) => ({ ...sent.done, ...now }));
+    },
+  });
 
-  useUnsaved(() => lines.some((x) => !isEmpty(x)));
+  useUnsaved(() => sending !== null || lines.some((x) => !isEmpty(x)));
   // The work done fills each of its materials: done × what 1 unit takes. Lines added to the group by hand are left alone,
   // and a filled quantity can still be typed over.
   const fillMix = (name: string, text: string) => {
@@ -167,7 +171,7 @@ export function MaterialUseForm({
   const total = preview.reduce((sum, p) => sum + (p.amount ?? 0), 0);
 
   return (
-    <form action={formAction} className="card work-builder">
+    <form onSubmit={submit} className="card work-builder">
       <input type="hidden" name="lines" value={JSON.stringify(lines)} />
       {creating && (
         <NewMaterial name={creating.name} units={units} onClose={() => setCreating(null)} onAdded={(m) => {
@@ -331,6 +335,7 @@ export function MaterialUseForm({
         </div>
       </div>
 
+      {sending && <p className="saving-bar" role="status">{t('savingLines', { n: sending.lines.filter((x) => !isEmpty(x)).length })}</p>}
       <div className="work-total-bar">
         <span>{t('use.dayTotal')} <strong>{showPaise(total)}</strong></span>
         <button type="submit" className="btn" disabled={pending}>{pending ? t('saving') : t('use.save')}</button>

@@ -15,6 +15,7 @@ import { labourFirm, payAccounts } from '../../../pay/data';
 import { familyGrid, loadFamilies, pickMonth, showMonth } from '../../data';
 import { MonthGrid } from '../../month/month-grid';
 import { Icon } from '@/components/icons';
+import { SubmitButton } from '@/components/submit-button';
 
 /**
  * One family, paid through its head (a single worker is a family of one): the month as on the monthly entry, the money
@@ -129,7 +130,7 @@ export default async function FamilyPage({ params, searchParams }: {
                   <td>{l.note}</td>
                   <td className="no-print">
                     <form action={removeFamilyMoney.bind(null, head.id, l.id, month)}>
-                      <button type="submit" className="btn ghost small">{t('labour.remove')}</button>
+                      <SubmitButton className="btn ghost small">{t('labour.remove')}</SubmitButton>
                     </form>
                   </td>
                 </tr>

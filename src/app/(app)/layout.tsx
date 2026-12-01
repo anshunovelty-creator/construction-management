@@ -7,6 +7,7 @@ import { NavLink } from '@/components/nav-link';
 import { NavMenu } from '@/components/nav-menu';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { signOut } from '../login/actions';
+import { SubmitButton } from '@/components/submit-button';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const [profile, working, t] = await Promise.all([requireProfile('owner', 'office', 'supervisor', 'labour'), getWorkingFirm(), getTranslations()]);
@@ -126,7 +127,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                   <span>{t(`options.role.${profile.role}`)}</span>
                 </p>
                 <form action={signOut}>
-                  <button type="submit" className="nav-link signout"><Icon name="signOut" /><span>{t('nav.signOut')}</span></button>
+                  <SubmitButton className="nav-link signout"><Icon name="signOut" /><span>{t('nav.signOut')}</span></SubmitButton>
                 </form>
               </div>
             </details>

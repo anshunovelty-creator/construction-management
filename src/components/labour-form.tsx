@@ -11,6 +11,7 @@ import { AccountOptions } from '@/components/account-options';
 import { Help } from '@/components/help';
 import { Icon } from '@/components/icons';
 import { SearchSelect } from '@/components/search-select';
+import { useSending } from '@/components/sending';
 import { onPhone, useUnsaved } from '@/components/unsaved';
 
 /** What saving comes back with: when it was saved, or the mistake and the line it is on (from 0). */
@@ -215,19 +216,26 @@ export function OtherCostForm({ action, accounts }: { action: Action; accounts: 
   const tAll = useTranslations();
   const [state, formAction, pending] = useActionState(action, {});
   const [lines, setLines] = useState<OtherLine[]>([emptyOther(), emptyOther()]);
+  const typedLine = (x: OtherLine) => Boolean(x.description.trim() || x.quantity.trim() || x.rate.trim());
+  // Save clears the lines at once and saves in the background; refused, they come back.
+  const { sending, submit } = useSending({
+    typed: lines, answer: state, save: formAction,
+    clear: () => setLines(onPhone() ? [emptyOther()] : [emptyOther(), emptyOther()]),
+    restore: (sent) => setLines((now) => [...sent, ...now.filter(typedLine)]),
+  });
 
+  // A phone starts with one line, not two.
   useEffect(() => {
-    if (state.saved) setLines(onPhone() ? [emptyOther()] : [emptyOther(), emptyOther()]);
-    else if (onPhone()) setLines((all) => all.slice(0, 1));
-  }, [state.saved]);
+    if (onPhone()) setLines((all) => (all.some(typedLine) ? all : all.slice(0, 1)));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useUnsaved(() => lines.some((x) => x.description.trim() || x.quantity.trim() || x.rate.trim()));
+  useUnsaved(() => sending !== null || lines.some(typedLine));
   const change = (l: number, patch: Partial<OtherLine>) => setLines((all) => all.map((x, i) => (i === l ? { ...x, ...patch } : x)));
   const amounts = lines.map((line) => (line.rate.trim() ? preview(line.quantity || '1', line.rate) : null));
   const total = amounts.reduce<number>((sum, a) => sum + (a ?? 0), 0);
 
   return (
-    <form action={formAction} className="card work-builder">
+    <form onSubmit={submit} className="card work-builder">
       <input type="hidden" name="lines" value={JSON.stringify(lines)} />
       <div className="work-builder-head">
         <h2>{t('other.addTitle')}</h2>
@@ -319,6 +327,7 @@ export function OtherCostForm({ action, accounts }: { action: Action; accounts: 
         </div>
       </div>
 
+      {sending && <p className="saving-bar" role="status">{t('savingLines', { n: sending.filter(typedLine).length })}</p>}
       <div className="work-total-bar">
         <span>{t('other.dayTotal')} <strong>{showPaise(total)}</strong></span>
         <button type="submit" className="btn" disabled={pending}>{pending ? t('saving') : t('other.save')}</button>

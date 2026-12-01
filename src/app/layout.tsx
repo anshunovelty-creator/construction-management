@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 import { NextIntlClientProvider } from 'next-intl';
 import './globals.css';
 
@@ -19,6 +20,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={inter.variable}>
       <body>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        {/* How fast pages really load on people's own phones, page by page (Vercel → Speed Insights). */}
+        <SpeedInsights />
       </body>
     </html>
   );

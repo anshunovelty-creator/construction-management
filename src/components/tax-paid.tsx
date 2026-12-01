@@ -3,6 +3,7 @@ import { AccountOptions } from '@/components/account-options';
 import { RupeesInput } from '@/components/form';
 import { payTax } from '@/app/(app)/pay/tax';
 import { showPaise } from '@/lib/money';
+import { SubmitButton } from '@/components/submit-button';
 
 /** Tax paid to the government for a month, from one of the firm's accounts. */
 export async function TaxPaid({ reason, month, left, accounts, today, back }: {
@@ -25,7 +26,7 @@ export async function TaxPaid({ reason, month, left, accounts, today, back }: {
             <AccountOptions accounts={accounts} /></select></div>
         <div className="field"><label htmlFor={`${reason}-date`}>{t('fields.entry_date')}</label><input id={`${reason}-date`} type="date" name="date" required defaultValue={today} max={today} /></div>
         <div className="field"><label htmlFor={`${reason}-ref`}>{t('tax.challan')}</label><input id={`${reason}-ref`} name="reference" /></div>
-        <div className="labour-form-end"><button type="submit" className="btn">{t('labour.save')}</button></div>
+        <div className="labour-form-end"><SubmitButton className="btn">{t('labour.save')}</SubmitButton></div>
       </form>
     </details>
   );

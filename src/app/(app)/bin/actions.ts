@@ -1,6 +1,7 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
+import { NAMES_TAG } from '@/app/(app)/entries/data';
 import { redirect } from 'next/navigation';
 import { requireProfile } from '@/lib/auth';
 import { moveToBin, type BinKind } from '@/lib/bin';
@@ -12,6 +13,7 @@ export async function restoreItem(id: string, name: string): Promise<void> {
   await requireProfile('owner');
   const { error } = await (await createClient()).rpc('app_bin_restore', { p_id: id });
   if (error) redirect(`/bin?error=${error.code === '23505' ? 'duplicate' : error.code === '23503' ? 'missing_link' : 'not_restored'}`);
+  updateTag(NAMES_TAG);
   revalidatePath('/', 'layout');
   redirect(`/bin?restored=${encodeURIComponent(name)}`);
 }
@@ -52,6 +54,7 @@ export async function clearDemo(_state: DemoState, data: FormData): Promise<Demo
     if (!refused) moved.push(p.name);
     else kept.push({ name: p.name, used: refused.error === 'in_use' ? refused.used : refused.error });
   }
+  updateTag(NAMES_TAG);
   revalidatePath('/', 'layout');
   return { moved, kept };
 }

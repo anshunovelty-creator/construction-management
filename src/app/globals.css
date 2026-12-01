@@ -1520,3 +1520,22 @@ table.statement .pill { margin-left: 6px; }
   table[data-fit='cards'] > * > tr.member-row { padding-left: 28px; }
 }
 .left-list { margin: 6px 0 0; padding-left: 18px; list-style: disc; font-weight: 400; }
+
+/* A save button while its form is saving (SubmitButton): busy, not refused, with a small spinner before its label.
+   An icon-only button shows the spinner in place of its icon. */
+button[type='submit'][aria-busy='true'] { opacity: 0.75; cursor: progress; }
+button[type='submit'][aria-busy='true']::before {
+  content: ''; flex: none; display: inline-block; width: 14px; height: 14px; box-sizing: border-box;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: btn-spin 0.7s linear infinite;
+}
+.icon-btn[type='submit'][aria-busy='true'] > * { display: none; }
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { button[type='submit'][aria-busy='true']::before { animation-duration: 2s; } }
+
+/* The lines a report form is saving in the background (useSending), with a small spinner. */
+.saving-bar { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--ink-2); font-size: 14px; }
+.saving-bar::before {
+  content: ''; flex: none; width: 14px; height: 14px; box-sizing: border-box;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: btn-spin 0.7s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .saving-bar::before { animation-duration: 2s; } }

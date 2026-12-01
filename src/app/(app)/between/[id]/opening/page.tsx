@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server';
 import { showDate, todayInIndia } from '../../../entries/data';
 import { saveFirmOpening } from '../../actions';
 import { loadFirms, type FirmRow } from '../../data';
+import { SubmitButton } from '@/components/submit-button';
 
 const ERRORS = new Set(['date', 'amount', 'reason', 'side']);
 
@@ -53,7 +54,7 @@ export default async function FirmOpeningPage({ params, searchParams }: { params
             <p className="hint">{t('between.zeroRemoves')}</p>
           </div>
         )}
-        <div className="labour-form-end"><button type="submit" className="btn">{t('labour.save')}</button></div>
+        <div className="labour-form-end"><SubmitButton className="btn">{t('labour.save')}</SubmitButton></div>
       </form>
     </>
   );

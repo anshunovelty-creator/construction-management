@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server';
 import { todayInIndia } from '../../../../entries/data';
 import { removeOpening, saveOpening } from '../../../actions';
 import { loadFamilies } from '../../../data';
+import { SubmitButton } from '@/components/submit-button';
 
 /** A family's opening balance: what we still had to pay them when the app started, or what they had been paid extra. */
 export default async function OpeningPage({ params, searchParams }: {
@@ -57,11 +58,11 @@ export default async function OpeningPage({ params, searchParams }: {
           <label htmlFor="o-note">{t('labour.opening.note')}</label>
           <input id="o-note" name="note" defaultValue={opening?.note ?? ''} />
         </div>
-        <div className="labour-form-end"><button type="submit" className="btn">{t('labour.save')}</button></div>
+        <div className="labour-form-end"><SubmitButton className="btn">{t('labour.save')}</SubmitButton></div>
       </form>
       {opening && (
         <form action={removeOpening.bind(null, head.id)}>
-          <button type="submit" className="btn ghost">{t('labour.opening.remove')}</button>
+          <SubmitButton className="btn ghost">{t('labour.opening.remove')}</SubmitButton>
         </form>
       )}
     </>

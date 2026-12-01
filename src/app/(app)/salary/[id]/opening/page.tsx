@@ -10,6 +10,7 @@ import { salaryLedger } from '@/lib/wages';
 import { todayInIndia } from '../../../entries/data';
 import { removeSalaryOpening, saveSalaryOpening } from '../../actions';
 import { loadSalaryPeople } from '../../data';
+import { SubmitButton } from '@/components/submit-button';
 
 /** A worker's or staff member's opening balance: what we still had to pay them when the app started, or what they had been paid extra. */
 export default async function SalaryOpeningPage({ params, searchParams }: {
@@ -58,11 +59,11 @@ export default async function SalaryOpeningPage({ params, searchParams }: {
           <label htmlFor="o-note">{t('labour.opening.note')}</label>
           <input id="o-note" name="note" defaultValue={opening?.note ?? ''} />
         </div>
-        <div className="labour-form-end"><button type="submit" className="btn">{t('labour.save')}</button></div>
+        <div className="labour-form-end"><SubmitButton className="btn">{t('labour.save')}</SubmitButton></div>
       </form>
       {opening && (
         <form action={removeSalaryOpening.bind(null, id)}>
-          <button type="submit" className="btn ghost">{t('labour.opening.remove')}</button>
+          <SubmitButton className="btn ghost">{t('labour.opening.remove')}</SubmitButton>
         </form>
       )}
     </>

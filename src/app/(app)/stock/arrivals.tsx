@@ -6,6 +6,7 @@ import { QTY } from '@/lib/stock';
 import { showDate, todayInIndia } from '../entries/data';
 import { addArrival, removeArrival } from './actions';
 import { MaterialPicker } from './material-picker';
+import { SubmitButton } from '@/components/submit-button';
 
 /** One line of stock_in_rows or asset_in_rows. */
 export interface ArrivalRow {
@@ -74,7 +75,7 @@ export function Arrivals({ page, rows, materials, units, sites, materialName, un
           </div>
         </div>
         <p className="hint">{t('arrivals.hint')}</p>
-        <button type="submit" className="btn"><Icon name="add" /> {t('arrivals.add')}</button>
+        <SubmitButton className="btn"><Icon name="add" /> {t('arrivals.add')}</SubmitButton>
       </form>
       {rows.length === 0 ? (
         <p className="card empty">{t('arrivals.none')}</p>
@@ -106,9 +107,9 @@ export function Arrivals({ page, rows, materials, units, sites, materialName, un
                   <td>
                     {canRemove(r.created_by) && (
                       <form action={removeArrival.bind(null, page, r.id)}>
-                        <button type="submit" className="btn ghost small icon-btn" aria-label={t('arrivals.remove')}>
+                        <SubmitButton className="btn ghost small icon-btn" aria-label={t('arrivals.remove')}>
                           <Icon name="close" size={16} />
-                        </button>
+                        </SubmitButton>
                       </form>
                     )}
                   </td>

@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { loadFirms } from '../../between/data';
 import { addPlace, switchPlace } from '../supplied/actions';
 import type { Place } from '../supplied/data';
+import { SubmitButton } from '@/components/submit-button';
 
 /** Where labour is supplied: our own firms' sites, and outside customers. */
 export default async function LabourPlacesPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -33,7 +34,7 @@ export default async function LabourPlacesPage({ searchParams }: { searchParams:
           <select id="p-firm" name="firm" required defaultValue=""><option value="">{t('bankbook.popup.pick')}</option>{options(firms.filter((f) => !f.runs_labour))}</select></div>
         <div className="field"><label htmlFor="p-site">{t('fields.site_id')}</label>
           <select id="p-site" name="site" required defaultValue=""><option value="">{t('bankbook.popup.pick')}</option>{options(sites)}</select></div>
-        <div className="labour-form-end"><button type="submit" className="btn">{t('supplied.add')}</button></div>
+        <div className="labour-form-end"><SubmitButton className="btn">{t('supplied.add')}</SubmitButton></div>
       </form>
       <form action={addPlace} className="card labour-form">
         <h2 className="labour-form-title">{t('supplied.addClient')}</h2>
@@ -41,7 +42,7 @@ export default async function LabourPlacesPage({ searchParams }: { searchParams:
         <div className="field"><label htmlFor="p-client">{t('fields.client_id')}</label>
           <select id="p-client" name="client" required defaultValue=""><option value="">{t('bankbook.popup.pick')}</option>{options(clients)}</select>
           <p className="hint">{t('supplied.clientHint')} <Link href="/masters/parties" className="underline">{t('party.goSetup')}</Link></p></div>
-        <div className="labour-form-end"><button type="submit" className="btn">{t('supplied.add')}</button></div>
+        <div className="labour-form-end"><SubmitButton className="btn">{t('supplied.add')}</SubmitButton></div>
       </form>
       {(places ?? []).length > 0 && (
         <div className="card table-wrap flush"><table className="ledger">
@@ -51,7 +52,7 @@ export default async function LabourPlacesPage({ searchParams }: { searchParams:
               <tr key={p.id}>
                 <td>{p.name}{!p.is_active && <span className="pill common">{t('bankbook.off')}</span>}</td>
                 <td>{t(p.firm_id ? 'supplied.ourSite' : 'supplied.outside')}</td>
-                <td><form action={switchPlace.bind(null, p.id, !p.is_active)}><button type="submit" className="btn ghost small">{t(p.is_active ? 'supplied.switchOff' : 'supplied.switchOn')}</button></form></td>
+                <td><form action={switchPlace.bind(null, p.id, !p.is_active)}><SubmitButton className="btn ghost small">{t(p.is_active ? 'supplied.switchOff' : 'supplied.switchOn')}</SubmitButton></form></td>
               </tr>
             ))}
           </tbody>

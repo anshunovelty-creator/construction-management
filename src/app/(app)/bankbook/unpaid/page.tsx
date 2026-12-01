@@ -11,6 +11,7 @@ import { labourFirm, payAccounts } from '../../pay/data';
 import { payCost } from '../../report/actions';
 import { markOnBill, payService } from '../actions';
 import { loadUnpaid, type Unpaid } from '../data';
+import { SubmitButton } from '@/components/submit-button';
 
 /** Costs typed as not paid yet: other costs on the daily reports of every site, and machine services. Pay each one, or say it is on a party's bill. */
 export default async function UnpaidPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -42,12 +43,12 @@ export default async function UnpaidPage({ searchParams }: { searchParams: Promi
                 <select name="account" required defaultValue="" aria-label={t('report.other.paidFrom')}><option value="">{t('bankbook.popup.pick')}</option><AccountOptions accounts={accounts} /></select>
                 <input name="charges" inputMode="decimal" autoComplete="off" placeholder={t('fields.charges')} aria-label={t('fields.charges')} className="charges-box" />
                 <input type="date" name="date" required defaultValue={today} max={today} aria-label={t('fields.entry_date')} />
-                <button type="submit" className="btn small">{t('payList.party.button')}</button>
+                <SubmitButton className="btn small">{t('payList.party.button')}</SubmitButton>
               </form>
             </details>
           )}
           <form action={markOnBill.bind(null, r.kind, r.id, !r.onBill)}>
-            <button type="submit" className="btn ghost small">{t(r.onBill ? 'unpaid.notOnBill' : 'unpaid.onBill')}</button>
+            <SubmitButton className="btn ghost small">{t(r.onBill ? 'unpaid.notOnBill' : 'unpaid.onBill')}</SubmitButton>
           </form>
         </div>
       </td>

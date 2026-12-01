@@ -10,6 +10,7 @@ import { loadNames, showDate, showMoment, todayInIndia } from '../../../entries/
 import { MoneyCell } from '../../../party/shared';
 import { countCash } from '../../actions';
 import { loadAccounts } from '../../data';
+import { SubmitButton } from '@/components/submit-button';
 
 interface Count { id: string; count_date: string; counted_paise: number | string; expected_paise: number | string; entry_id: string | null; note: string; created_by: string; created_at: string }
 
@@ -38,7 +39,7 @@ export default async function CountCashPage({ params, searchParams }: { params: 
         {/* The books' figure is not shown beside the box, so what is typed is what was counted. */}
         <div className="field"><label htmlFor="c-amount">{t('count.counted')}</label><RupeesInput input={{ id: 'c-amount', name: 'amount', required: true }} /></div>
         <div className="field"><label htmlFor="c-note">{t('party.remarks')}</label><input id="c-note" name="note" /></div>
-        <div className="labour-form-end"><button type="submit" className="btn">{t('count.save')}</button></div>
+        <div className="labour-form-end"><SubmitButton className="btn">{t('count.save')}</SubmitButton></div>
       </form>
       {(counts ?? []).length > 0 && (
         <div className="card table-wrap flush"><table className="ledger">

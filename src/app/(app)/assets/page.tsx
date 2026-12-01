@@ -11,6 +11,7 @@ import { Arrivals, type ArrivalRow } from '../stock/arrivals';
 import { Stat } from '../party/shared';
 import { moveAsset, removeMove } from './actions';
 import { holdings } from './held';
+import { SubmitButton } from '@/components/submit-button';
 
 interface MoveRow {
   id: string;
@@ -148,7 +149,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
                   <input id="mv-note" name="note" autoComplete="off" placeholder={t('assets.notePlaceholder')} />
                 </div>
               </div>
-              <button type="submit" className="btn"><Icon name="arrowRight" /> {t('assets.move')}</button>
+              <SubmitButton className="btn"><Icon name="arrowRight" /> {t('assets.move')}</SubmitButton>
             </form>
             {moveRows.length > 0 && (
               <div className="card table-wrap flush">
@@ -176,9 +177,9 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
                         <td>
                           {(office || m.created_by === profile.user_id) && (
                             <form action={removeMove.bind(null, m.id)}>
-                              <button type="submit" className="btn ghost small icon-btn" aria-label={t('assets.remove')}>
+                              <SubmitButton className="btn ghost small icon-btn" aria-label={t('assets.remove')}>
                                 <Icon name="close" size={16} />
-                              </button>
+                              </SubmitButton>
                             </form>
                           )}
                         </td>

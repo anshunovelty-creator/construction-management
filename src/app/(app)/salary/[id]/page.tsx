@@ -19,6 +19,7 @@ import { addSalaryMoney, removeSalaryMoney } from '../actions';
 import { loadSalaryPeople, TAB_PATH } from '../data';
 import { PeriodBar, periodQuery } from '../period';
 import { PfSwitch } from '../pf-switch';
+import { SubmitButton } from '@/components/submit-button';
 
 /**
  * One person's salary slip for a period (a worker's: a month, typed on the Skill sheet): PF, advances and deductions taken off;
@@ -81,7 +82,7 @@ export default async function SalarySlipPage({
               <label htmlFor="m-note">{t('labour.reason')}</label>
               <input id="m-note" name="note" required />
             </div>
-            <div className="labour-form-end"><button type="submit" className="btn">{t('labour.save')}</button></div>
+            <div className="labour-form-end"><SubmitButton className="btn">{t('labour.save')}</SubmitButton></div>
           </form>
         </details>
       </div>
@@ -111,7 +112,7 @@ export default async function SalarySlipPage({
                   <td>{l.note}</td>
                   <td className="no-print">
                     <form action={removeSalaryMoney.bind(null, id, l.id, query)}>
-                      <button type="submit" className="btn ghost small">{t('labour.remove')}</button>
+                      <SubmitButton className="btn ghost small">{t('labour.remove')}</SubmitButton>
                     </form>
                   </td>
                 </tr>

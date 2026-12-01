@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { Icon } from '@/components/icons';
 import { ListLink } from '@/components/list-link';
@@ -21,36 +22,27 @@ export default async function BankbooksPage() {
   if (!working) return <p className="empty">{t('party.noFirm')}</p>;
   const db = await createClient();
   const firms = [working.firm];
-  // All in one go: only each account's last entry needs the accounts first.
-  const [[accounts, shown, lasts], unknown, { data: matches }, { data: counts }] = await Promise.all([
-    loadAccounts(db).then(async (accounts) => {
-      const shown = accounts.filter((a) => firms.some((f) => f.id === a.firm_id));
-      return [accounts, shown, await Promise.all(shown.map((a) => db.from('money_rows').select('entry_date').eq('money_account_id', a.id).order('position', { ascending: false }).limit(1).maybeSingle()))] as const;
+  // The accounts and their balances show first; each account's last entry, latest statement and count, and money not
+  // yet known fill in (streamed) as they come. Everything starts loading now.
+  const accountsLoad = loadAccounts(db);
+  const checks: Promise<Checks> = Promise.all([
+    // Each account's last entry, all in one request (app_last_money_dates).
+    db.rpc('app_last_money_dates', { p_firm: working.firm.id }).then(({ data, error }) => {
+      if (error) throw new Error(error.message);
+      return Object.entries((data ?? {}) as Record<string, string>);
     }),
-    db.from('money_rows').select('*').eq('entry_type', 'not_yet_known').in('firm_id', firms.map((f) => f.id)).order('entry_date').returns<MoneyRow[]>(),
-    // Each bank's latest statement and each cash account's latest count.
     db.from('bank_match').select('*').order('statement_date', { ascending: false }).returns<BankMatch[]>(),
     db.from('cash_counts').select('money_account_id, count_date').order('count_date', { ascending: false }).limit(500),
-  ]);
+  ]).then(([lasts, { data: matches }, { data: counts }]) => ({ last: new Map(lasts), matches: matches ?? [], counts: counts ?? [] }));
+  // A query starts only when something waits on it: .then() starts this one now, not when its part is drawn.
+  const unknown = Promise.resolve(db.from('money_rows').select('*').eq('entry_type', 'not_yet_known').in('firm_id', firms.map((f) => f.id)).order('entry_date').returns<MoneyRow[]>().then(({ data }) => ({ data })));
+  const accounts = await accountsLoad;
+  const shown = accounts.filter((a) => firms.some((f) => f.id === a.firm_id));
   const groups: { name: string; accounts: Account[] }[] = firms.map((f) => ({ name: f.name, accounts: accounts.filter((a) => a.firm_id === f.id) }));
-  const last = new Map(shown.map((a, i) => [a.id, lasts[i]!.data?.entry_date as string | undefined]));
-  const unknownRows = unknown.data ?? [];
   const nameOf = new Map(accounts.map((a) => [a.id, a.name]));
   const total = held(shown);
   const today = todayInIndia();
-  const checkOf = (a: Account) => {
-    if (a.kind === 'bank') {
-      const m = matches?.find((x) => x.money_account_id === a.id);
-      if (!m) return <span className="pill unverified">{t('match.never')}</span>;
-      return Number(m.balance_paise) === Number(m.expected_paise)
-        ? <span className="pill cleared">{t('match.upTo', { date: showDate(m.statement_date) })}</span>
-        : <span className="pill pending">{t('match.off', { date: showDate(m.statement_date) })}</span>;
-    }
-    const c = counts?.find((x) => x.money_account_id === a.id);
-    if (a.balance === 0 && !c) return <span className="muted">–</span>;
-    return c?.count_date === today ? <span className="pill cleared">{t('count.today')}</span>
-      : <span className="pill unverified">{c ? t('count.lastOn', { date: showDate(c.count_date as string) }) : t('count.never')}</span>;
-  };
+  const waiting = <><td className="muted">…</td><td className="muted">…</td></>;
 
   return (
     <>
@@ -111,8 +103,7 @@ export default async function BankbooksPage() {
                         {!a.is_active && <span className="pill common">{t('bankbook.off')}</span>}
                       </td>
                       <td>{t(`options.money_account_kind.${a.kind}`)}</td>
-                      <td className="nowrap">{last.get(a.id) ? showDate(last.get(a.id)!) : <span className="muted">–</span>}</td>
-                      <td>{checkOf(a)}</td>
+                      <Suspense fallback={waiting}><CheckCells account={a} checks={checks} today={today} /></Suspense>
                       <td className={`num strong${a.balance < 0 ? ' minus' : ''}`}>{showPaise(a.balance)}</td>
                     </tr>
                   ))}
@@ -126,7 +117,51 @@ export default async function BankbooksPage() {
         </>
       )}
 
-      {unknownRows.length > 0 && (
+      <Suspense fallback={null}><NotYetKnown rows={unknown} nameOf={nameOf} /></Suspense>
+
+      {profile.role === 'owner' && (
+        <p className="mt-6"><Link href="/masters/money-accounts" className="btn ghost"><Icon name="setup" /> {t('bankbook.setup')}</Link></p>
+      )}
+    </>
+  );
+}
+
+interface Checks {
+  last: Map<string, string | undefined>;
+  matches: BankMatch[];
+  counts: { money_account_id: string; count_date: string }[];
+}
+
+/** An account's last entry and when it was last checked: a bank against its statement, cash by counting it. */
+async function CheckCells({ account: a, checks, today }: { account: Account; checks: Promise<Checks>; today: string }) {
+  const [{ last, matches, counts }, t] = await Promise.all([checks, getTranslations()]);
+  const check = () => {
+    if (a.kind === 'bank') {
+      const m = matches.find((x) => x.money_account_id === a.id);
+      if (!m) return <span className="pill unverified">{t('match.never')}</span>;
+      return Number(m.balance_paise) === Number(m.expected_paise)
+        ? <span className="pill cleared">{t('match.upTo', { date: showDate(m.statement_date) })}</span>
+        : <span className="pill pending">{t('match.off', { date: showDate(m.statement_date) })}</span>;
+    }
+    const c = counts.find((x) => x.money_account_id === a.id);
+    if (a.balance === 0 && !c) return <span className="muted">–</span>;
+    return c?.count_date === today ? <span className="pill cleared">{t('count.today')}</span>
+      : <span className="pill unverified">{c ? t('count.lastOn', { date: showDate(c.count_date) }) : t('count.never')}</span>;
+  };
+  return (
+    <>
+      <td className="nowrap">{last.get(a.id) ? showDate(last.get(a.id)!) : <span className="muted">–</span>}</td>
+      <td>{check()}</td>
+    </>
+  );
+}
+
+/** Money nobody recognises yet, red until sorted out. Streamed in below the accounts. */
+async function NotYetKnown({ rows, nameOf }: { rows: Promise<{ data: MoneyRow[] | null }>; nameOf: Map<string, string> }) {
+  const [{ data }, t] = await Promise.all([rows, getTranslations()]);
+  const unknownRows = data ?? [];
+  if (unknownRows.length === 0) return null;
+  return (
         <section className="card">
           <h2 className="section-title minus">{t('bankbook.unknownTitle', { count: String(unknownRows.length) })}</h2>
           <p className="hint">{t('bankbook.unknownHint')}</p>
@@ -152,11 +187,5 @@ export default async function BankbooksPage() {
             </table>
           </div>
         </section>
-      )}
-
-      {profile.role === 'owner' && (
-        <p className="mt-6"><Link href="/masters/money-accounts" className="btn ghost"><Icon name="setup" /> {t('bankbook.setup')}</Link></p>
-      )}
-    </>
   );
 }

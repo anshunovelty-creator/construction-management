@@ -1,6 +1,7 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
+import { NAMES_TAG } from '@/app/(app)/entries/data';
 import { redirect } from 'next/navigation';
 import type { FormState } from '@/components/form';
 import { requireProfile } from '@/lib/auth';
@@ -81,6 +82,7 @@ export async function createUser(_state: FormState, data: FormData): Promise<For
     (await syncAssignments(db, 'user_sites', 'site_id', userId, user.sites));
   if (failure) return { errors: { _form: 'save_failed' }, detail: failure, values };
 
+  updateTag(NAMES_TAG);
   revalidatePath('/users');
   redirect('/users');
 }
@@ -111,6 +113,7 @@ export async function updateUser(userId: string, _state: FormState, data: FormDa
     const { error: e } = await createAdminClient().auth.admin.updateUserById(userId, { password: user.password });
     if (e) return { errors: { _form: 'save_failed' }, detail: e.message, values };
   }
+  updateTag(NAMES_TAG);
   revalidatePath('/users');
   redirect('/users');
 }

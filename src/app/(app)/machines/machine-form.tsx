@@ -1,5 +1,6 @@
 import type { getTranslations } from 'next-intl/server';
 import type { Machine } from './data';
+import { SubmitButton } from '@/components/submit-button';
 
 type T = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -22,7 +23,7 @@ export function MachineForm({ action, machine, t }: { action: (data: FormData) =
         <input id="m-every" name="service_every_hours" inputMode="numeric" required defaultValue={machine?.service_every_hours ?? 500} />
       </div>
       {machine && <label className="check-line"><input type="checkbox" name="is_active" defaultChecked={machine.is_active} /> {t('machines.active')}</label>}
-      <div className="labour-form-end"><button type="submit" className="btn">{t('machines.save')}</button></div>
+      <div className="labour-form-end"><SubmitButton className="btn">{t('machines.save')}</SubmitButton></div>
     </form>
   );
 }

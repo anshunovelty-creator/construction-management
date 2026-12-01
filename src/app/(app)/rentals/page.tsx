@@ -12,6 +12,7 @@ import { loadNames, showDate, todayInIndia } from '../entries/data';
 import { loadChoices } from '../masters/options';
 import { Stat } from '../party/shared';
 import { addRental, removeRental, updateRental } from './actions';
+import { SubmitButton } from '@/components/submit-button';
 
 interface RentalRow {
   id: string;
@@ -110,14 +111,14 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
                       </label>
                       <input id={`bill-${r.id}`} name="bill_no" defaultValue={r.bill_no ?? ''} autoComplete="off" />
                     </div>
-                    <button type="submit" className="btn">{t('rentals.save')}</button>
+                    <SubmitButton className="btn">{t('rentals.save')}</SubmitButton>
                   </form>
                 </details>
                 {(office || r.created_by === profile.user_id) && (
                   <form action={removeRental.bind(null, r.id)}>
-                    <button type="submit" className="btn ghost small icon-btn" aria-label={t('rentals.remove', { item: r.item })}>
+                    <SubmitButton className="btn ghost small icon-btn" aria-label={t('rentals.remove', { item: r.item })}>
                       <Icon name="close" size={16} />
-                    </button>
+                    </SubmitButton>
                   </form>
                 )}
               </td>

@@ -8,6 +8,7 @@ import { amountPaise, DIMENSIONS, lineSerial, quantityMilli, type MeasurementLin
 import { Help } from '@/components/help';
 import { Icon } from '@/components/icons';
 import { SearchSelect } from '@/components/search-select';
+import { useSending } from '@/components/sending';
 import { useUnsaved } from '@/components/unsaved';
 
 export interface WorkActivity {
@@ -74,11 +75,15 @@ export function WorkDoneForm({
   const unit = new Map(units.map((u) => [u.id, u]));
 
   // Saved: start a fresh sheet for the next entry.
-  useEffect(() => {
-    if (state.saved) setActivities([emptyActivity()]);
-  }, [state.saved]);
+  const blank = (a: WorkActivity) => JSON.stringify(a) === JSON.stringify(emptyActivity());
+  // Save clears the activities at once and saves in the background; refused, they come back (before anything typed since).
+  const { sending, submit } = useSending({
+    typed: activities, answer: state, save: formAction,
+    clear: () => setActivities([emptyActivity()]),
+    restore: (sent) => setActivities((now) => [...sent, ...now.filter((a) => !blank(a))]),
+  });
 
-  useUnsaved(() => JSON.stringify(activities) !== JSON.stringify([emptyActivity()]));
+  useUnsaved(() => sending !== null || JSON.stringify(activities) !== JSON.stringify([emptyActivity()]));
   const change = (a: number, patch: Partial<WorkActivity>) =>
     setActivities((all) => all.map((x, i) => (i === a ? { ...x, ...patch } : x)));
   const changeLine = (a: number, l: number, box: keyof MeasurementLine, value: string) =>
@@ -102,7 +107,7 @@ export function WorkDoneForm({
     : '';
 
   return (
-    <form action={formAction} className="card work-builder">
+    <form onSubmit={submit} className="card work-builder">
       <input type="hidden" name="work" value={JSON.stringify(activities)} />
       <div className="work-builder-head">
         <h2>{t('work.addTitle')}</h2>
@@ -235,6 +240,7 @@ export function WorkDoneForm({
         ＋ {t('work.addActivity')}
       </button>
 
+      {sending && <p className="saving-bar" role="status">{t('savingLines', { n: sending.filter((a) => !blank(a)).length })}</p>}
       <div className="work-total-bar">
         <span>{t('work.dayTotal')} <strong>{showPaise(dayTotal)}</strong></span>
         <button type="submit" className="btn" disabled={pending}>{pending ? t('saving') : t('work.save')}</button>

@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { loadNames, showMoment } from '../entries/data';
 import { purgeItem, restoreItem } from './actions';
 import { kindLabel } from './labels';
+import { SubmitButton } from '@/components/submit-button';
 
 interface BinRow {
   id: string;
@@ -67,12 +68,12 @@ export default async function BinPage({ searchParams }: { searchParams: Promise<
                   <td className="nowrap">
                     <span className="bin-actions">
                       <form action={restoreItem.bind(null, item.id, item.name)}>
-                        <button type="submit" className="btn small">{t('bin.restore')}</button>
+                        <SubmitButton className="btn small">{t('bin.restore')}</SubmitButton>
                       </form>
                       <details className="cancel">
                         <summary>{t('bin.purge')}</summary>
                         <form action={purgeItem.bind(null, item.id)}>
-                          <button type="submit" className="btn danger small">{t('bin.purgeConfirm', { name: item.name })}</button>
+                          <SubmitButton className="btn danger small">{t('bin.purgeConfirm', { name: item.name })}</SubmitButton>
                         </form>
                       </details>
                     </span>
