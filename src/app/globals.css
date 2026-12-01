@@ -1539,3 +1539,20 @@ button[type='submit'][aria-busy='true']::before {
   border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: btn-spin 0.7s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) { .saving-bar::before { animation-duration: 2s; } }
+
+/* Page-shaped placeholders (Skeleton): a row of buttons or tabs, and a picker or filter bar. */
+.sk-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.sk-button { width: 132px; height: 44px; }
+.sk-tab { width: 96px; height: 32px; }
+.sk-bar { height: 64px; }
+
+/* Moving between pages: a quick cross-fade (React ViewTransition around the page), none for reduced motion or print. */
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 150ms; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* Pay / Money received while the server has not yet confirmed: the tick greyed and breathing, green once saved. */
+.rcv-tick.saving { background: var(--sunken); color: var(--ink-2); animation: rcv-breathe 1.2s ease-in-out infinite; }
+@keyframes rcv-breathe { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .rcv-tick.saving { animation: none; } }

@@ -106,6 +106,10 @@ export function ReceiveMoney({ side = 'client', name, firm, total, received, bal
   const [asking, setAsking] = useState<{ about: 'repeat' | 'doubt'; of: string } | null>(null);
   const [savedSerial, setSavedSerial] = useState<string | null>(null);
   const [pending, startSaving] = useTransition();
+  // Saving without waiting (2026-12-01): the tick shows at once, greyed with "Saving…" until the server confirms;
+  // a refusal or a question puts the form back. It cannot be closed while saving, so no payment is left unconfirmed.
+  const [sending, setSending] = useState(false);
+  const done = savedSerial !== null || sending;
 
   const paise = toPaise(text);
   const ready = paise > 0 && Boolean(account) && (!other || Boolean(otherAccount));
@@ -150,10 +154,12 @@ export function ReceiveMoney({ side = 'client', name, firm, total, received, bal
     const anyway = answered === 'repeat';
     rowId.current ||= crypto.randomUUID();
     const id = rowId.current;
+    setSending(true);
     startSaving(async () => {
       try {
         const result = (await save([{ id, cells: { entry_date: date, amount: text, [side === 'client' ? 'to_account_id' : 'from_account_id']: account, reference, narration, ...(chargeable && { charges }), ...(other && { other_account_id: otherAccount }), ...(anyway ? {} : { check: '1' }) } }]))[id]!;
         startTransition(() => {
+          setSending(false);
           if ('id' in result) setSavedSerial(result.serial);
           else {
             const key = Object.values(result.errors ?? {})[0] ?? 'save_failed';
@@ -162,6 +168,7 @@ export function ReceiveMoney({ side = 'client', name, firm, total, received, bal
           }
         });
       } catch {
+        setSending(false);
         setFailed(t('errors.save_failed'));
       }
     });
@@ -190,22 +197,23 @@ export function ReceiveMoney({ side = 'client', name, firm, total, received, bal
       {Wrap === 'div' ? <div className="quick-buttons">{button}</div> : button}
       {/* Esc closes it, and so does a click on the dimmed page; what was typed stays for when it opens again. */}
       <dialog ref={dialog} className="card quick-dialog rcv" aria-label={t(`${side}.receive.title`, { name })} onClose={onClose}
-        onClick={(e) => e.target === dialog.current && dialog.current.close()}>
+        onCancel={(e) => sending && e.preventDefault()}
+        onClick={(e) => e.target === dialog.current && !sending && dialog.current.close()}>
         <div className="quick-card-head">
           <div>
             <h2>{t(`${side}.receive.title`, { name })}</h2>
             <p className="rcv-firm">{other ? t('between.bothBooks') : t(`${side}.receive.intoBooks`, { firm })}</p>
           </div>
-          <button type="button" className="btn ghost small" onClick={() => dialog.current?.close()}>{t('quick.close')}</button>
+          <button type="button" className="btn ghost small" disabled={sending} onClick={() => dialog.current?.close()}>{t('quick.close')}</button>
         </div>
 
         <form onSubmit={(e) => submit(e)} className="rcv-form">
-          {savedSerial ? (
+          {done ? (
             <div className="rcv-done" role="status">
-              <span className="rcv-tick"><Icon name="check" size={30} /></span>
+              <span className={`rcv-tick${sending ? ' saving' : ''}`}><Icon name="check" size={30} /></span>
               <p className="rcv-done-amount">{t(`${side}.receive.savedAmount`, { amount: showPaise(paise) })}</p>
               <p className="rcv-done-line">
-                {t(`${side}.receive.savedLine`, { account: chosen?.label ?? '', serial: savedSerial })}
+                {sending ? t('client.receive.saving') : t(`${side}.receive.savedLine`, { account: chosen?.label ?? '', serial: savedSerial ?? '' })}
               </p>
             </div>
           ) : (
@@ -223,14 +231,15 @@ export function ReceiveMoney({ side = 'client', name, firm, total, received, bal
           )}
 
           {total > 0 && <Meter total={total} received={received} now={savedSerial ? 0 : paise} />}
-          {savedSerial
-            ? <Left paise={balance} side={side} firm={Boolean(other)} />
+          {done
+            // Until the page brings the new balance, what this payment leaves.
+            ? <Left paise={sending ? roundOffSmall(balance - paise) : balance} side={side} firm={Boolean(other)} />
             : paise > 0 && <Left paise={roundOffSmall(balance - paise)} label={t('client.receive.after')} side={side} firm={Boolean(other)} />}
 
-          {savedSerial ? (
+          {done ? (
             <div className="rcv-actions">
-              <button type="button" className="btn ghost big" onClick={startNext}>{t('client.receive.another')}</button>
-              <button type="button" className="btn big" onClick={() => dialog.current?.close()}>{t(listed ? 'payList.back' : 'client.receive.done')}</button>
+              <button type="button" className="btn ghost big" disabled={sending} onClick={startNext}>{t('client.receive.another')}</button>
+              <button type="button" className="btn big" disabled={sending} onClick={() => dialog.current?.close()}>{t(listed ? 'payList.back' : 'client.receive.done')}</button>
             </div>
           ) : (
             <>

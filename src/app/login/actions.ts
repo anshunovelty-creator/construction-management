@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { FormState } from '@/components/form';
 import { parseFields, submittedValues } from '@/lib/masters/parse';
@@ -27,11 +28,13 @@ export async function signIn(_state: FormState, data: FormData): Promise<FormSta
     await supabase.auth.signOut();
     return { errors: { _form: 'inactive' }, values };
   }
+  revalidatePath('/', 'layout'); // nothing kept from whoever used this browser before
   redirect('/overview');
 }
 
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  revalidatePath('/', 'layout'); // the next person on this browser sees nothing of this one
   redirect('/login');
 }

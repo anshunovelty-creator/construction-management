@@ -951,7 +951,8 @@
       "savedAmount": "{amount} received",
       "savedLine": "In {account}. Serial number {serial}.",
       "another": "Add another",
-      "done": "Done"
+      "done": "Done",
+      "saving": "Saving… the entry number comes in a moment."
     }
   },
   "quick": {

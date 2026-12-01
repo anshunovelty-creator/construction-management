@@ -1,7 +1,9 @@
+import { ViewTransition } from 'react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { FirmSwitch } from '@/components/firm-switch';
 import { FitTables } from '@/components/fit-tables';
+import { LiveRefresh } from '@/components/live-refresh';
 import { Icon } from '@/components/icons';
 import { NavLink } from '@/components/nav-link';
 import { NavMenu } from '@/components/nav-menu';
@@ -133,7 +135,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </details>
           </div>
         </header>
-        <main className="wrap">{children}</main>
+        <main className="wrap">
+          {/* Moving between pages cross-fades (React runs page changes as transitions; ViewTransition animates them). */}
+          <ViewTransition>{children}</ViewTransition>
+        </main>
+        <LiveRefresh />
       </div>
       <FitTables />
     </div>
