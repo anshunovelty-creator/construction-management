@@ -23,10 +23,12 @@ export default async function MachinePage({ params, searchParams }: { params: Pr
   const [{ id }, { error }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const db = await createClient();
-  const [machine] = await loadMachines(db, id);
+  // The machine and the banks its services can be paid from load together, not one after the other.
+  const [[machine], accounts] = await Promise.all([
+    loadMachines(db, id),
+    labourFirm(db).then((firm) => (firm ? payAccounts(db, profile.role, firm.id) : [])),
+  ]);
   if (!machine) notFound();
-  const firm = await labourFirm(db);
-  const accounts = firm ? await payAccounts(db, profile.role, firm.id) : [];
   const services = machine.services.filter(isService);
   const papers = machine.services.filter((s) => !isService(s));
   const last = lastService(services);

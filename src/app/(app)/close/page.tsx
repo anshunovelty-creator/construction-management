@@ -19,19 +19,21 @@ export default async function CloseMonthPage({ searchParams }: { searchParams: P
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(asked.month ?? '') && asked.month! <= last ? asked.month! : last;
   const end = `${month}-${daysInMonth(`${month}-01`)}`;
   const db = await createClient();
-  const [accounts, firms, dues, names, { data: locks }, { data: statements }, { data: counts }, { data: unknown }, { data: proof }, ...ends] = await Promise.all([
-    loadAccounts(db), loadFirms(db), loadDues(db), loadNames(db),
+  // Each account's month-end balance needs only the accounts, so it starts as soon as they come, not after everything.
+  const [[accounts, ends], firms, dues, names, { data: locks }, { data: statements }, { data: counts }, { data: unknown }, { data: proof }] = await Promise.all([
+    loadAccounts(db).then(async (accounts) => [accounts, await Promise.all(accounts.filter((a) => a.firm_id).map((a) =>
+      db.from('money_rows').select('money_account_id, balance_paise').eq('money_account_id', a.id).lte('entry_date', end).order('position', { ascending: false }).limit(1).maybeSingle<MoneyRow>()))] as const),
+    loadFirms(db), loadDues(db), loadNames(db),
     db.from('books_locks').select('locked_through, actor, reason, created_at').order('id', { ascending: false }).limit(12),
     db.from('bank_match').select('*').eq('statement_date', end).returns<BankMatch[]>(),
     db.from('cash_counts').select('money_account_id, counted_paise, expected_paise').eq('count_date', end).order('created_at'),
     db.from('money_rows').select('entry_id, entry_date').eq('entry_type', 'not_yet_known').lte('entry_date', end),
     db.from('firm_proof').select('firm_id, total_paise'),
-  ]).then(async (all) => [...all, ...await Promise.all(all[0].filter((a) => a.firm_id).map((a) =>
-    db.from('money_rows').select('money_account_id, balance_paise').eq('money_account_id', a.id).lte('entry_date', end).order('position', { ascending: false }).limit(1).maybeSingle<MoneyRow>()))] as const);
+  ]);
   const lock = locks?.[0]?.locked_through as string | undefined;
   const locked = lock !== undefined && lock >= end;
   const mine = accounts.filter((a) => a.firm_id);
-  const heldAt = new Map(mine.map((a, i) => [a.id, (ends as { data: MoneyRow | null }[])[i]?.data]));
+  const heldAt = new Map(mine.map((a, i) => [a.id, ends[i]?.data]));
   // An account with nothing in it by then has nothing to check.
   const used = mine.filter((a) => heldAt.get(a.id));
   type Check = { ok: boolean; what: string; detail?: string; href?: string };

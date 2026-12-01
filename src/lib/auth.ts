@@ -29,6 +29,10 @@ export const getProfile = cache(async (): Promise<Profile | null> => {
   return profile?.is_active ? profile : null;
 });
 
+/** Every firm this person may read, A to Z. One lookup per request, shared by the firm switcher and labourFirmElsewhere. */
+const allFirms = cache(async (): Promise<Firm[]> =>
+  (await (await createClient()).from('firms').select('id, name, runs_labour').order('name').returns<Firm[]>()).data ?? []);
+
 export interface WorkingFirm {
   /** The firms this person may work in, A to Z. */
   firms: Firm[];
@@ -45,14 +49,14 @@ export const getWorkingFirm = cache(async (): Promise<WorkingFirm | null> => {
   if (!userId) return null;
   const db = await createClient();
   // Asked for alongside the profile, not after it: one trip to the database instead of two on every page.
-  const [profile, { data: firms }, { data: assigned }, { data: saved }] = await Promise.all([
+  const [profile, firms, { data: assigned }, { data: saved }] = await Promise.all([
     getProfile(),
-    db.from('firms').select('id, name, runs_labour').order('name').returns<Firm[]>(),
+    allFirms(),
     db.from('user_firms').select('firm_id').eq('user_id', userId),
     db.from('working_firms').select('firm_id').eq('user_id', userId).maybeSingle(),
   ]);
   if (!profile || profile.role === 'supervisor' || profile.role === 'labour') return null;
-  const allowed = allowedFirms(profile.role, firms ?? [], (assigned ?? []).map((r) => r.firm_id as string));
+  const allowed = allowedFirms(profile.role, firms, (assigned ?? []).map((r) => r.firm_id as string));
   const firm = pickWorkingFirm(allowed, saved?.firm_id as string | undefined);
   return firm ? { firms: allowed, firm } : null;
 });
@@ -64,8 +68,7 @@ export const getWorkingFirm = cache(async (): Promise<WorkingFirm | null> => {
 export async function labourFirmElsewhere(): Promise<string | null> {
   const working = await getWorkingFirm();
   if (!working || working.firm.runs_labour) return null;
-  const { data } = await (await createClient()).from('firms').select('name').eq('runs_labour', true).maybeSingle();
-  return (data?.name as string | undefined) ?? '';
+  return (await allFirms()).find((f) => f.runs_labour)?.name ?? '';
 }
 
 /**

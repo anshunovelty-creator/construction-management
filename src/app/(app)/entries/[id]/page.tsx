@@ -51,12 +51,11 @@ export default async function EntryPage({
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
   const [{ id }, { saved, error }] = await Promise.all([params, searchParams]);
-  const profile = await requireProfile();
   const db = await createClient();
-  const { data: entry } = await db.from('entries').select('*').eq('id', id).maybeSingle<Entry>();
-  if (!entry) notFound();
-
-  const [{ data: lines }, { data: items }, { data: tds }, { data: status }, { data: events }, { data: reversal }, names, t] = await Promise.all([
+  // Everything is asked for by the id in the link, so it all loads in one go (the rules still show each person only theirs).
+  const [profile, { data: entry }, { data: lines }, { data: items }, { data: tds }, { data: status }, { data: events }, { data: reversal }, names, t] = await Promise.all([
+    requireProfile(),
+    db.from('entries').select('*').eq('id', id).maybeSingle<Entry>(),
     db.from('entry_lines').select('*').eq('entry_id', id).order('line_no').returns<LineRow[]>(),
     db.from('bill_items').select('line_no, quantity, rate_paise, gst_bp, amount_paise, gst_paise, material:materials(name)')
       .eq('entry_id', id).order('line_no').returns<BillItemRow[]>(),
@@ -67,6 +66,7 @@ export default async function EntryPage({
     loadNames(db),
     getTranslations(),
   ]);
+  if (!entry) notFound();
   const total = (lines ?? []).reduce((sum, l) => sum + Number(l.amount_paise), 0);
   const state = status?.status ?? 'unverified';
   // Entries are no longer checked. Ones checked before that stay owner-only to cancel (the database enforces it too).

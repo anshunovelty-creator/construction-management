@@ -19,15 +19,17 @@ export default async function MatchPage({ params, searchParams }: { params: Prom
   await requireProfile('owner', 'office');
   const [{ id }, asked, t] = await Promise.all([params, searchParams, getTranslations()]);
   const db = await createClient();
-  const account = (await loadAccounts(db)).find((a) => a.id === id);
-  if (!account || account.kind !== 'bank') notFound();
-  const today = todayInIndia();
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(asked.date ?? '') && asked.date! <= today ? asked.date! : today;
-  const [rows, { data: statements }, names] = await Promise.all([
+  // The account's lines are asked for by the id in the link, so they load alongside the account, not after it.
+  const [accounts, rows, { data: statements }, names] = await Promise.all([
+    loadAccounts(db),
     allMoneyRows(db, id),
     db.from('bank_match').select('*').eq('money_account_id', id).order('statement_date', { ascending: false }).limit(12).returns<BankMatch[]>(),
     loadNames(db),
   ]);
+  const account = accounts.find((a) => a.id === id);
+  if (!account || account.kind !== 'bank') notFound();
+  const today = todayInIndia();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(asked.date ?? '') && asked.date! <= today ? asked.date! : today;
   const since = new Date(Date.parse(`${date}T00:00:00Z`) - RECENT * 86_400_000).toISOString().slice(0, 10);
   const old = (r: (typeof rows)[number]) => r.entry_type === 'opening' || (r.cleared_on !== null && r.cleared_on < since);
   // An opening counts from its own day; a statement from before it is outside the account's books.

@@ -28,13 +28,15 @@ export default async function FamilyPage({ params, searchParams }: {
   const t = await getTranslations();
   const [{ id }, { month: asked, error }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [family] = await loadFamilies(await createClient(), id);
+  const db = await createClient();
+  // The family and the banks it can be paid from load together, not one after the other.
+  const [[family], accounts] = await Promise.all([
+    loadFamilies(db, id),
+    profile.role === 'labour' ? [] : labourFirm(db).then((firm) => payAccounts(db, profile.role, firm?.id)),
+  ]);
   if (!family) notFound();
   const { head, members, money, opening, ledger, balance } = family;
   const today = todayInIndia();
-  const db = await createClient();
-  const firm = profile.role === 'labour' ? null : await labourFirm(db);
-  const accounts = await payAccounts(db, profile.role, firm?.id);
   const payLeft = family?.balance ?? 0;
   const month = pickMonth(asked, today);
   const { grid, month: thisMonth, left } = familyGrid(family, month);

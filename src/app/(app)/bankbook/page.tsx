@@ -20,24 +20,23 @@ export default async function BankbooksPage() {
   const [working, t] = await Promise.all([getWorkingFirm(), getTranslations()]);
   if (!working) return <p className="empty">{t('party.noFirm')}</p>;
   const db = await createClient();
-  const accounts = await loadAccounts(db);
-
   const firms = [working.firm];
-  const groups: { name: string; accounts: Account[] }[] = firms.map((f) => ({ name: f.name, accounts: accounts.filter((a) => a.firm_id === f.id) }));
-  const shown = groups.flatMap((g) => g.accounts);
-  const [unknown, ...lasts] = await Promise.all([
+  // All in one go: only each account's last entry needs the accounts first.
+  const [[accounts, shown, lasts], unknown, { data: matches }, { data: counts }] = await Promise.all([
+    loadAccounts(db).then(async (accounts) => {
+      const shown = accounts.filter((a) => firms.some((f) => f.id === a.firm_id));
+      return [accounts, shown, await Promise.all(shown.map((a) => db.from('money_rows').select('entry_date').eq('money_account_id', a.id).order('position', { ascending: false }).limit(1).maybeSingle()))] as const;
+    }),
     db.from('money_rows').select('*').eq('entry_type', 'not_yet_known').in('firm_id', firms.map((f) => f.id)).order('entry_date').returns<MoneyRow[]>(),
-    ...shown.map((a) => db.from('money_rows').select('entry_date').eq('money_account_id', a.id).order('position', { ascending: false }).limit(1).maybeSingle()),
+    // Each bank's latest statement and each cash account's latest count.
+    db.from('bank_match').select('*').order('statement_date', { ascending: false }).returns<BankMatch[]>(),
+    db.from('cash_counts').select('money_account_id, count_date').order('count_date', { ascending: false }).limit(500),
   ]);
+  const groups: { name: string; accounts: Account[] }[] = firms.map((f) => ({ name: f.name, accounts: accounts.filter((a) => a.firm_id === f.id) }));
   const last = new Map(shown.map((a, i) => [a.id, lasts[i]!.data?.entry_date as string | undefined]));
   const unknownRows = unknown.data ?? [];
   const nameOf = new Map(accounts.map((a) => [a.id, a.name]));
   const total = held(shown);
-  // Each bank's latest statement and each cash account's latest count.
-  const [{ data: matches }, { data: counts }] = await Promise.all([
-    db.from('bank_match').select('*').order('statement_date', { ascending: false }).returns<BankMatch[]>(),
-    db.from('cash_counts').select('money_account_id, count_date').order('count_date', { ascending: false }).limit(500),
-  ]);
   const today = todayInIndia();
   const checkOf = (a: Account) => {
     if (a.kind === 'bank') {

@@ -83,6 +83,9 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const office = profile.role !== 'supervisor';
   const t = await getTranslations();
   const db = await createClient();
+  // Started now, used at the end: the banks a cost can be paid from load alongside the report, not after it.
+  const workingAndAccounts = getWorkingFirm().then(async (working) => [working, await payAccounts(db, profile.role, working?.firm.id)] as const);
+  workingAndAccounts.catch(() => {}); // a page that ends early never awaits it
   const params = await searchParams;
   const today = todayInIndia();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date ?? '') ? params.date! : today;
@@ -198,8 +201,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   );
   const dayLink = (days: number) => `/report?site=${site.id}&date=${shiftDate(date, days)}`;
 
-  const working = await getWorkingFirm();
-  const accounts = await payAccounts(db, profile.role, working?.firm.id);
+  const [working, accounts] = await workingAndAccounts;
   const sheet: SheetData = {
     firm: working?.firm.name ?? null,
     site: site.name,
