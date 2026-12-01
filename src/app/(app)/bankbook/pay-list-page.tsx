@@ -27,9 +27,11 @@ export async function PayListPage({ side, account: asked }: { side: 'party' | 'c
   const path = pay ? '/bankbook/pay' : '/bankbook/receive';
   const db = await createClient();
   const today = todayInIndia();
-  const [everything, lists, dues, firms, labour, mine, unpaid, lenders] = await Promise.all([
+  // Our other firms this person also works in are known already, so their lines load alongside the rest, not after.
+  const [everything, lists, dues, firms, labour, mine, unpaid, lenders, firmLines] = await Promise.all([
     loadAccounts(db), loadPayList(db, firm.id), loadDues(db), loadFirms(db),
     labourFirm(db), pay ? loadOtherDues(db, firm.id, today) : null, pay ? loadUnpaid(db) : [], loadLenders(db, firm.id),
+    loadFirmLines(db, firm.id, working.firms.filter((f) => f.id !== firm.id), side),
   ]);
   const accounts = everything.filter((a) => a.firm_id === firm.id && a.is_active)
     .sort((a, b) => Number(b.kind === 'bank') - Number(a.kind === 'bank'));
@@ -37,7 +39,7 @@ export async function PayListPage({ side, account: asked }: { side: 'party' | 'c
   // Paying another of our firms lands in both books, so it needs both firms; one this person has not is only shown below.
   const others = firms.filter((f) => f.id !== firm.id);
   const both = others.filter((f) => working.firms.some((w) => w.id === f.id));
-  const people = [...lists[side], ...await loadFirmLines(db, firm.id, both, side)]
+  const people = [...lists[side], ...firmLines]
     .sort((a, b) => Math.max(b.left, 0) - Math.max(a.left, 0) || a.name.localeCompare(b.name))
     .map((p) => ({ ...p, last: p.last && showDate(p.last) }));
   const choices = (firmId: string) => everything.filter((a) => a.firm_id === firmId && a.is_active).map((a) => ({ id: a.id, name: a.name, kind: a.kind, balance: a.balance }));

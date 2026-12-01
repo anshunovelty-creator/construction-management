@@ -26,7 +26,7 @@ export const loadFirms = async (db: Db): Promise<OurFirm[]> =>
   (await db.from('firms').select('id, name, runs_labour').order('name').returns<OurFirm[]>()).data ?? [];
 
 /** The other firms as lines of a Pay (side "party") or Receive list: what came, what was given back, and what is left. */
-export async function loadFirmLines(db: Db, firmId: string, others: OurFirm[], side: 'party' | 'client'): Promise<ListPerson[]> {
+export async function loadFirmLines(db: Db, firmId: string, others: Pick<OurFirm, 'id' | 'name'>[], side: 'party' | 'client'): Promise<ListPerson[]> {
   const rows = await allRows<Pick<FirmRow, 'counter_firm_id' | 'amount_paise' | 'entry_date'>>(db, 'firm_rows', ['entry_date', 'entry_id'], ['firm_id', firmId]);
   return others.map((o) => {
     // From this list's side: what makes more due is above zero, what settles it below.
