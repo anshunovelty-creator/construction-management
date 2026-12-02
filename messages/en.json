@@ -1795,8 +1795,6 @@
     "chargeHint": "Same per day or per hour as the salary. Left empty, the salary itself is charged.",
     "withDeductions": "{amount} deduction from before",
     "otherAdvance": "{amount} advance given on Pay",
-    "waMessage": "Namaste {name},\n{firm, select, none {Your ledger for {month}} other {Your ledger for {month} from {firm}}}:\nSalary: {salary}\nAdvances: {cuts}\nPaid: {paid}\n{left}\nThe ledger PDF is attached.",
-    "waLeft": "{tone, select, pay {Still to be paid to you: {amount}} extra {Paid to you extra: {amount}, it comes off the next salary} other {Nothing left to pay}}",
     "phoneNone": "Not added",
     "phoneBad": "Check the number"
   },
@@ -2400,8 +2398,6 @@
       "returned": "Handed back",
       "opening": "Balance from before",
       "round_off": "Round off (under ₹1)"
-    },
-    "whatsappTo": "WhatsApp {name}",
-    "whatsappNote": "PDF saved to Downloads. In the chat, tap the clip, then Document, to attach it."
+    }
   }
 }

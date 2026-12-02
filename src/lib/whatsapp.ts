@@ -1,5 +1,5 @@
 /**
- * A phone number as WhatsApp's click-to-chat link wants it: digits only, with the country code (India's 91 added to a
+ * A phone number as WhatsApp knows it: digits only, with the country code (India's 91 added to a
  * 10-digit number, or in place of a leading 0). Anything that cannot be a number gives null, so no link is shown.
  */
 export function waNumber(phone: string | null | undefined): string | null {
@@ -11,8 +11,3 @@ export function waNumber(phone: string | null | undefined): string | null {
   return null;
 }
 
-/** Opens that person's WhatsApp chat with the message typed in (wa.me cannot attach a file). */
-export function waLink(phone: string | null | undefined, text: string): string | null {
-  const n = waNumber(phone);
-  return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null;
-}
