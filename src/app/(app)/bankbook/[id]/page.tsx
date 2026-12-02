@@ -76,8 +76,8 @@ export default async function BankbookPage({ params, searchParams }: {
           <span className="cph-context"><b>{showMonth(month)}</b></span>
           <span className="cph-figure"><span className="cph-figure-label">{t('bankbook.now')}</span> <b className={account.balance < 0 ? 'owe' : undefined}>{showPaise(account.balance)}</b></span>
           {here && <>
-            <Link href={`/bankbook/receive?account=${id}`} className="btn get no-print"><Icon name="receive" size={16} /> {t('payList.client.button')}</Link>
-            <Link href={`/bankbook/pay?account=${id}`} className="btn pay no-print"><Icon name="payOut" size={16} /> {t('payList.party.button')}</Link>
+            <Link href={`/bankbook/receive?account=${id}`} className="btn get no-print" data-cph-to="receive"><Icon name="receive" size={16} /> {t('payList.client.button')}</Link>
+            <Link href={`/bankbook/pay?account=${id}`} className="btn pay no-print" data-cph-to="pay"><Icon name="payOut" size={16} /> {t('payList.party.button')}</Link>
           </>}
         </>}
       >
@@ -90,8 +90,8 @@ export default async function BankbookPage({ params, searchParams }: {
         {here ? (
           <div className="quick-add no-print">
             <div className="quick-buttons">
-              <Link href={`/bankbook/receive?account=${id}`} className="btn big get"><Icon name="receive" /> {t('payList.client.button')}</Link>
-              <Link href={`/bankbook/pay?account=${id}`} className="btn big pay"><Icon name="payOut" /> {t('payList.party.button')}</Link>
+              <Link href={`/bankbook/receive?account=${id}`} className="btn big get" data-cph-from="receive"><Icon name="receive" /> {t('payList.client.button')}</Link>
+              <Link href={`/bankbook/pay?account=${id}`} className="btn big pay" data-cph-from="pay"><Icon name="payOut" /> {t('payList.party.button')}</Link>
               {(bank ? ['withdraw', 'deposit', 'move'] as const : ['withdraw', 'deposit'] as const).map((mode) => (
                 <MoneyPopup key={mode} mode={mode} firm={working!.firm} account={id} owner={profile.role === 'owner'} today={today} save={postMoney}
                   accounts={accounts.filter((a) => a.firm_id === account.firm_id && a.is_active)} people={[]} />

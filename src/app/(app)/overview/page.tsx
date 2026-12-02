@@ -7,6 +7,7 @@ import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { loadNames, showDate, todayInIndia } from '../entries/data';
 import { Icon } from '@/components/icons';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 export default async function HomePage() {
   const profile = await requireProfile();
@@ -42,17 +43,10 @@ export default async function HomePage() {
 
   return (
     <>
-      <section className="hero">
-        <div>
-          <h1>{t('home.welcome', { name: profile.full_name })}</h1>
-          <p className="lede">{t(supervisor ? 'home.ledeSupervisor' : 'home.lede')}</p>
-        </div>
-        {supervisor && mySites.length > 0 && (
-          <div className="hero-actions">
-            <Link href={`/report?site=${mySites[0]!.id}`} className="btn big"><Icon name="report" /> {t('home.fillReport')}</Link>
-          </div>
-        )}
-      </section>
+      <CollapsiblePageHeader title={t('home.welcome', { name: profile.full_name })}
+        bar={supervisor && mySites.length > 0 && <Link href={`/report?site=${mySites[0]!.id}`} className="btn"><Icon name="report" size={16} /> {t('home.fillReport')}</Link>}>
+        <p className="lede">{t(supervisor ? 'home.ledeSupervisor' : 'home.lede')}</p>
+      </CollapsiblePageHeader>
 
       {supervisor && (mySites.length === 0 ? <p className="empty">{t('home.noSites')}</p> : (
         <section className="card today-report">

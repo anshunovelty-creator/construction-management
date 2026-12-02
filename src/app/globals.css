@@ -172,13 +172,26 @@ html { scrollbar-gutter: stable; }
 .topbar-brand { display: none; }
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .firm-pill {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; box-sizing: border-box;
-  border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); background: var(--sheet); box-shadow: var(--shadow-xs);
-  color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; transition: border-color 0.15s;
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: min(46vw, 22rem); padding: 4px 12px 4px 5px; box-sizing: border-box;
+  border: 1px solid var(--rule-strong); border-radius: 12px; background: var(--sheet); box-shadow: var(--shadow-xs);
+  color: var(--ink); white-space: nowrap; transition: border-color 0.15s, box-shadow 0.15s;
 }
-.firm-pill .icon:first-child { color: var(--accent); }
-.firm-pill .icon:last-child { color: var(--faint); }
-summary.firm-pill:hover { border-color: color-mix(in srgb, var(--muted) 55%, var(--rule-strong)); }
+.firm-pill > .icon { flex: none; color: var(--faint); transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
+.firm-switch[open] > .firm-pill > .icon { transform: rotate(180deg); }
+/* The firm's name, bigger and plain to read, under a small "Working in". */
+.firm-names { display: grid; min-width: 0; line-height: 1.15; text-align: left; }
+.firm-names small { font-size: 11px; font-weight: 500; letter-spacing: 0.02em; color: var(--muted); }
+.firm-names b { overflow: hidden; text-overflow: ellipsis; font-size: 15.5px; font-weight: 650; letter-spacing: -0.01em; }
+/* Each firm's initials on its own colour. */
+.firm-badge {
+  --firm-bg: hsl(var(--firm-h) 70% 92%); --firm-fg: hsl(var(--firm-h) 60% 32%);
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px;
+  background: var(--firm-bg); color: var(--firm-fg); font-size: 13px; font-weight: 700; letter-spacing: 0.02em;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--firm-fg) 18%, transparent);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .firm-badge { --firm-bg: hsl(var(--firm-h) 35% 22%); --firm-fg: hsl(var(--firm-h) 80% 82%); } }
+:root[data-theme='dark'] .firm-badge { --firm-bg: hsl(var(--firm-h) 35% 22%); --firm-fg: hsl(var(--firm-h) 80% 82%); }
+summary.firm-pill:hover { border-color: color-mix(in srgb, var(--muted) 55%, var(--rule-strong)); box-shadow: var(--shadow-sm); }
 .firm-switch[open] > .firm-pill { border-color: var(--accent); box-shadow: var(--ring); }
 .avatar {
   display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
@@ -280,6 +293,7 @@ summary.firm-pill:hover { border-color: color-mix(in srgb, var(--muted) 55%, var
 .back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .subnav { display: flex; flex-wrap: wrap; gap: 8px; }
 .subnav + .back { margin-top: 18px; }
+.subnav + .cph { margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) { .back, .back .icon { transition: none; } }
 .empty { color: var(--muted); }
 .up { color: var(--plus); }
@@ -868,7 +882,20 @@ tr:hover .party-link { color: var(--accent); }
 /* ---------- Working firm ---------- */
 /* Always in sight at the top right, so nobody types into the wrong firm's books. */
 .firm-switch .more-menu .menu-label { padding: 6px 10px 4px; }
-.firm-switch .more-menu button { background: none; border: 0; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.firm-switch .more-menu { min-width: 260px; }
+.firm-switch .more-menu button { display: flex; align-items: center; gap: 10px; min-height: 46px; background: none; border: 0; font: inherit; font-size: 14.5px; font-weight: 550; text-align: left; cursor: pointer; }
+.firm-switch .more-menu .firm-badge { width: 30px; height: 30px; border-radius: 8px; font-size: 12px; }
+.firm-failed { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; margin: 0; padding: 6px 10px; white-space: nowrap; font-size: 13px; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); }
+/* While switching: a thin bar runs under the top strip and the page dims until the new firm's figures are in. */
+html[data-switching] .topbar::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%; background-repeat: no-repeat;
+  animation: firm-busy 1s linear infinite;
+}
+@keyframes firm-busy { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+main.wrap { transition: opacity 0.2s ease-out; }
+html[data-switching] main.wrap { opacity: 0.5; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { html[data-switching] .topbar::after { animation: none; background: var(--accent); opacity: 0.5; } }
 /* The rule above out-ranks .nav-link:hover, so the hover is given again here. */
 .firm-switch .more-menu button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .firm-switch .more-menu button:disabled { cursor: wait; opacity: 0.6; }
@@ -876,7 +903,6 @@ tr:hover .party-link { color: var(--accent); }
   content: ''; margin-left: auto; width: 16px; height: 16px; background: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.firm-switch .more-menu .error { padding: 4px 10px; font-size: 13px; }
 .firm-line { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 14px; padding: 4px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; }
 
 /* ---------- Quick bill / payment ---------- */
@@ -1582,6 +1608,8 @@ button[type='submit'][aria-busy='true']::before {
 @keyframes cph-late { 0%, 70% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes cph-handover { 0%, 70% { opacity: 1; } 95%, 100% { opacity: 0; } }
 @keyframes cph-shell { 35%, 100% { background-color: transparent; border-color: transparent; box-shadow: none; } }
+@keyframes cph-bar-bg { 0%, 20% { background-color: transparent; } 30%, 100% { background-color: var(--paper); } }
+@keyframes cph-slide { from { transform: translate(calc(var(--cph-sx, 0) * -1px), calc(var(--cph-sy, 0) * -1px)); } to { transform: none; } }
 @keyframes cph-line { 0%, 85% { box-shadow: 0 1px 0 transparent; } 100% { box-shadow: 0 1px 0 var(--rule); } }
 .cph {
   --cph-a: 99999; --cph-b: 100000;
@@ -1591,19 +1619,20 @@ button[type='submit'][aria-busy='true']::before {
 }
 /* Every piece moves with the page's scroll where the browser has scroll timelines, else with --cph-p from the script. */
 .cph, .cph-top [data-cph], .cph-top [data-cph='pair'] > :not(.stat-value), .cph-back-label, .cph-sub, .cph-mini > *, .cph-more,
-.cph-bar [data-cph-paired], .cph-bar .cph-figure, .cph-bar .cph-figure-label {
+.cph-bar [data-cph-paired], .cph-bar [data-cph-swap], .cph-bar .cph-figure, .cph-bar .cph-figure-label, .cph-tools, .cph[data-quiet] .cph-bar, .cph-bar > [data-cph-slide] {
   animation-duration: 1s; animation-timing-function: linear; animation-fill-mode: both;
   animation-play-state: paused; animation-delay: calc(var(--cph-p, 0) * -1s);
 }
 @supports (animation-timeline: scroll()) {
   .cph, .cph-top [data-cph], .cph-top [data-cph='pair'] > :not(.stat-value), .cph-back-label, .cph-sub, .cph-mini > *, .cph-more,
-  .cph-bar [data-cph-paired], .cph-bar .cph-figure, .cph-bar .cph-figure-label {
+  .cph-bar [data-cph-paired], .cph-bar [data-cph-swap], .cph-bar .cph-figure, .cph-bar .cph-figure-label, .cph-tools, .cph[data-quiet] .cph-bar, .cph-bar > [data-cph-slide] {
     animation-duration: auto; animation-play-state: running; animation-delay: 0s;
     animation-timeline: scroll(root); animation-range: calc(var(--cph-a) * 1px) calc(var(--cph-b) * 1px);
   }
 }
 .cph-top { padding-bottom: 4px; }
 .cph-top > .calc, .cph-top > .stats { margin-bottom: 4px; }
+.cph-top > .report-bar + .stats { margin-top: 12px; }
 .cph-top > .report-bar, .cph-top > .ledger-filters { margin: 14px 0 4px; }
 .cph-top > .banner, .cph-top > .lede { margin-top: 12px; }
 .cph-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
@@ -1612,8 +1641,13 @@ button[type='submit'][aria-busy='true']::before {
 /* The bar is opaque and above the top part, so what folds away slides under it; what lands in it moves above it. */
 .cph-bar {
   position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px;
-  min-height: 52px; margin: 0 -20px; padding: 8px 20px; box-sizing: border-box; background: var(--paper);
+  min-height: 52px; margin: calc(var(--cph-ov, 0) * -1px) -20px 0; padding: 8px 20px; box-sizing: border-box; background: var(--paper);
 }
+/* A bar with nothing to show until folded lies over the foot of the top part (no empty row): see-through, and only its
+   controls take taps, until what is under it has folded away. */
+.cph[data-quiet] .cph-bar { background-color: transparent; animation-name: cph-bar-bg; }
+.cph[data-quiet] :is(.cph-bar, .cph-mini) { pointer-events: none; }
+.cph[data-quiet] .cph-bar :is(a, button, input, select, label, .row-filter) { pointer-events: auto; }
 .cph-bar > * { order: 3; }
 .cph-bar > .cph-mini { order: 0; }
 .cph-bar > :is(.cph-figure, .cph-context) { order: 1; }
@@ -1622,6 +1656,14 @@ button[type='submit'][aria-busy='true']::before {
 .cph-mini-back .icon { box-sizing: content-box; padding: 4px; border-radius: 50%; background: var(--sheet); border: 1px solid var(--rule); box-shadow: var(--shadow-xs); }
 .cph-mini-back:hover { color: var(--accent); }
 .cph-mini .cph-more { flex: none; margin-left: auto; }
+/* The buttons beside the title, once folded: small, in a row after the small title; what does not fit goes behind ⋯. */
+.cph-tools { display: flex; flex: 1 1 0; min-width: 0; flex-wrap: nowrap; align-items: center; gap: 6px; margin: 0 0 0 10px; opacity: 0; }
+.cph-tools > *, .cph-tools .ledger-share { flex: none; flex-wrap: nowrap; gap: 6px; }
+.cph-tools .btn { min-height: 34px; min-width: 0; padding: 0 12px; font-size: 13.5px; white-space: nowrap; }
+.cph-tools .btn .icon { width: 15px; height: 15px; }
+.cph-tools .ledger-share { position: relative; }
+.cph-tools .ledger-share-note { position: absolute; top: calc(100% + 10px); right: 0; padding: 6px 10px; white-space: nowrap; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); }
+:is(.cph-tools, .cph-menu) > [hidden], .cph-more[hidden] { display: none !important; }
 .cph-mini-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 650; font-size: 16px; letter-spacing: -0.012em; }
 /* A figure kept in sight in the bar, such as what is left to pay; the context (month, dates) beside it never fades.
    Its digits are set like a summary card's, so a card's figure lands on it exactly. */
@@ -1637,6 +1679,13 @@ button[type='submit'][aria-busy='true']::before {
 /* "Saved" after a quick entry shows under the bar, so the bar never grows. */
 .cph-bar .quick-add, .cph-bar .quick-buttons { position: relative; }
 .cph-bar .quick-saved { position: absolute; top: calc(100% + 6px); right: 0; margin: 0; padding: 6px 10px; white-space: nowrap; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); }
+/* A long table's search stays in the bar; its "nothing found" shows under the bar, so the bar never grows. */
+/* With a search in the bar, it comes right after the title (left), the figures and buttons stay at the right. */
+.cph-bar:has(> .row-filter) > .cph-mini { flex: 0 1 auto; }
+.cph-bar > .row-filter { order: 0; margin-right: auto; }
+.cph-bar .row-filter { position: relative; flex: 1 1 9rem; min-width: 8rem; max-width: 16rem; margin: 0; }
+.cph-bar .row-filter input { width: 100%; min-height: 40px; height: 40px; padding-top: 0; padding-bottom: 0; }
+.cph-bar .row-filter p { position: absolute; top: calc(100% + 6px); left: 0; margin: 0; padding: 6px 10px; white-space: nowrap; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); }
 /* The buttons beside the title, once folded: a ⋯ menu at the end of the bar's title row. */
 .cph-more { display: inline-grid; place-items: center; width: 40px; min-width: 40px; min-height: 40px; padding: 0; }
 .cph-menu {
@@ -1654,21 +1703,24 @@ button[type='submit'][aria-busy='true']::before {
 /* What only belongs to the folded bar comes in at the end; a figure that duplicates the summary above does too. Hidden
    until its animation shows it, so a page that cannot scroll (no scroll timeline yet) shows the unfolded header. */
 .cph-mini-title, .cph-mini-back, .cph-bar [data-cph-paired], .cph-figure:has([data-cph-paired]) .cph-figure-label,
-.cph:has(.cph-top :is(.stat, .banner)) .cph-figure:not(:has([data-cph-paired])), .cph-more { opacity: 0; }
+.cph:has(.cph-top :is(.stat, .banner)) .cph-figure:not(:has([data-cph-paired])), .cph-more, .cph-bar [data-cph-swap] { opacity: 0; }
 .cph-mini-title, .cph-mini-back, .cph-bar [data-cph-paired], .cph-figure:has([data-cph-paired]) .cph-figure-label,
-.cph:has(.cph-top :is(.stat, .banner)) .cph-figure:not(:has([data-cph-paired])) { animation-name: cph-late; }
+.cph:has(.cph-top :is(.stat, .banner)) .cph-figure:not(:has([data-cph-paired])), .cph-bar [data-cph-swap] { animation-name: cph-late; }
 /* Room for a short page to fold its header all the way (set by the script). */
 .wrap:has(.cph)::after { content: ''; display: block; height: var(--cph-room, 0px); }
-@media (prefers-reduced-motion: reduce) { .cph-more { animation-name: cph-late; } }
+@media (prefers-reduced-motion: reduce) { .cph-more, .cph-tools { animation-name: cph-late; } }
 /* The movement itself; left out for reduced motion, where the top part simply scrolls away and the bar fills in. */
 @media (prefers-reduced-motion: no-preference) {
   .cph-top [data-cph] { animation-name: cph-move; transform-origin: calc(var(--cph-ox, 0) * 1px) calc(var(--cph-oy, 0) * 1px); }
-  .cph-top :is([data-cph='travel'], [data-cph='pair']) { position: relative; z-index: 2; }
+  .cph-top :is([data-cph='travel'], [data-cph='pair'], [data-cph='swap']) { position: relative; z-index: 2; }
+  .cph-top [data-cph='swap'] { animation-name: cph-move, cph-handover; }
+  .cph[data-past] .cph-top [data-cph='swap'] { pointer-events: none; }
   /* Once moving, a figure or the title is only to be seen: taps go to the bar's buttons beside or under it. */
-  .cph-top [data-cph='pair'], .cph[data-past] .cph-titles { pointer-events: none; }
+  .cph[data-past] .cph-top [data-cph='pair'], .cph[data-past] .cph-titles { pointer-events: none; }
   .cph-top [data-cph='pair'] { animation-name: cph-move, cph-shell; }
   .cph-top [data-cph='pair'] > :not(.stat-value), .cph-back-label, .cph-sub { animation-name: cph-fade; }
-  .cph-more { animation-name: cph-in; }
+  .cph-more, .cph-tools { animation-name: cph-in; }
+  .cph-bar > [data-cph-slide] { animation-name: cph-slide; }
   .cph-top :is([data-cph='ride'], [data-cph='gather']) { animation-name: cph-move, cph-fade; }
   .cph[data-past] .cph-top :is([data-cph='ride'], [data-cph='gather']) { visibility: hidden; }
   .cph-top [data-cph] dialog { visibility: visible; }
@@ -1700,3 +1752,10 @@ button[type='submit'][aria-busy='true']::before {
 @media (max-width: 1499px) { .cph-bar .date-filter label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 /* The family page's extra figures (salary, advances) stay in the bar where there is room; on a phone only what is left. */
 @media (max-width: 720px) { .cph-bar .cph-figure.minor { display: none; } }
+/* On a phone, a header's money buttons sit two to a row instead of one under another. */
+@media (max-width: 480px) {
+  .cph-top .quick-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cph-top .quick-buttons .btn { min-width: 0; width: 100%; padding: 0 10px; font-size: 14px; }
+}
+/* Amounts kept in the bar only where it has a laptop's room. */
+@media (max-width: 1199px) { .cph-bar .cph-figure.wide { display: none; } }

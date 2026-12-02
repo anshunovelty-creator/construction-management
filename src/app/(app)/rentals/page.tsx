@@ -13,6 +13,8 @@ import { loadChoices } from '../masters/options';
 import { Stat } from '../party/shared';
 import { addRental, removeRental, updateRental } from './actions';
 import { SubmitButton } from '@/components/submit-button';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { BarFigure } from '@/app/(app)/party/shared';
 
 interface RentalRow {
   id: string;
@@ -131,14 +133,15 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <h1>{t('rentals.title')}</h1>
-      <p className="lede">{t('rentals.lede')}</p>
-      {error && <p role="alert" className="error form-error">{t.has(`rentals.errors.${error}`) ? t(`rentals.errors.${error}`) : error}</p>}
-      <div className="stats">
-        <Stat label={t('rentals.runningNow')} value={showPaise(total(out))} note={t('rentals.linesOut', { count: out.length })} tone="owe" />
-        <Stat label={t('rentals.returnedTotal')} value={showPaise(total(back))} />
-        <Stat label={t('rentals.allTotal')} value={showPaise(total(lines))} />
-      </div>
+      <CollapsiblePageHeader title={t('rentals.title')} bar={<BarFigure label={t('rentals.runningNow')} value={showPaise(total(out))} tone="owe" to="running" />}>
+        <p className="lede">{t('rentals.lede')}</p>
+        {error && <p role="alert" className="error form-error">{t.has(`rentals.errors.${error}`) ? t(`rentals.errors.${error}`) : error}</p>}
+        <div className="stats">
+          <Stat morph="running" label={t('rentals.runningNow')} value={showPaise(total(out))} note={t('rentals.linesOut', { count: out.length })} tone="owe" />
+          <Stat label={t('rentals.returnedTotal')} value={showPaise(total(back))} />
+          <Stat label={t('rentals.allTotal')} value={showPaise(total(lines))} />
+        </div>
+      </CollapsiblePageHeader>
       <Tabs initial={tab} tabs={[
         { key: 'out', label: t('rentals.tabOut'), count: out.length, panel: table(out) },
         { key: 'back', label: t('rentals.tabBack'), count: back.length, panel: table(back) },

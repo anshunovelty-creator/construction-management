@@ -10,6 +10,7 @@ import type { LineRow } from '@/lib/ledger/plain';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { loadNames, showDate, showMoment } from './data';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 interface Row {
   id: string;
@@ -114,18 +115,19 @@ export default async function DayBookPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <h1>{title}</h1>
-      <p className="lede">{t(site ? 'daybook.siteLede' : 'daybook.lede')}</p>
+      <CollapsiblePageHeader title={title}>
+        <p className="lede">{t(site ? 'daybook.siteLede' : 'daybook.lede')}</p>
 
-      <AutoForm action="/entries" className="filters book-filter">
-        <label className="sr-only" htmlFor="site">{t('daybook.site')}</label>
-        <SearchSelect id="site" name="site" defaultValue={site ?? ''} emptyLabel={t('daybook.allSites')} submitOnPick
-          options={[...names.sites].map(([id, name]) => ({ value: id, label: name }))} />
-        <label htmlFor="date" className="sr-only">{t('daybook.onDate')}</label>
-        <input id="date" type="date" name="date" defaultValue={date ?? ''} />
-        {(site || date) && <Link href="/entries" className="chip">{t('daybook.clear')}</Link>}
-      </AutoForm>
+        <AutoForm action="/entries" className="filters book-filter">
+          <label className="sr-only" htmlFor="site">{t('daybook.site')}</label>
+          <SearchSelect id="site" name="site" defaultValue={site ?? ''} emptyLabel={t('daybook.allSites')} submitOnPick
+            options={[...names.sites].map(([id, name]) => ({ value: id, label: name }))} />
+          <label htmlFor="date" className="sr-only">{t('daybook.onDate')}</label>
+          <input id="date" type="date" name="date" defaultValue={date ?? ''} />
+          {(site || date) && <Link href="/entries" className="chip">{t('daybook.clear')}</Link>}
+        </AutoForm>
 
+      </CollapsiblePageHeader>
       {summary && (
         <div className="book-summary">
           <SitesTable rows={summary} names={names} t={t} hint={t(firm ? 'daybook.sitesHintFirm' : 'board.sites.hint')} />

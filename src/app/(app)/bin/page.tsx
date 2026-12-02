@@ -7,6 +7,7 @@ import { loadNames, showMoment } from '../entries/data';
 import { purgeItem, restoreItem } from './actions';
 import { kindLabel } from './labels';
 import { SubmitButton } from '@/components/submit-button';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 interface BinRow {
   id: string;
@@ -30,19 +31,13 @@ export default async function BinPage({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <div className="hero">
-        <div>
-          <h1>{t('bin.title')}</h1>
-          <p className="lede">{t('bin.lede')}</p>
-        </div>
-        <div className="hero-actions">
-          <Link href="/bin/demo" className="btn ghost"><Icon name="trash" /> {t('bin.demo.title')}</Link>
-        </div>
-      </div>
-      {restored && <p className="banner" role="status">{t('bin.restored', { name: restored })}</p>}
-      {purged && <p className="banner" role="status">{t('bin.purged')}</p>}
-      {error && <p className="banner bad" role="alert">{t(`bin.errors.${error}`)}</p>}
+      <CollapsiblePageHeader title={t('bin.title')} actions={<Link href="/bin/demo" className="btn ghost"><Icon name="trash" /> {t('bin.demo.title')}</Link>}>
+      <p className="lede">{t('bin.lede')}</p>
+        {restored && <p className="banner" role="status">{t('bin.restored', { name: restored })}</p>}
+        {purged && <p className="banner" role="status">{t('bin.purged')}</p>}
+        {error && <p className="banner bad" role="alert">{t(`bin.errors.${error}`)}</p>}
 
+      </CollapsiblePageHeader>
       {items && items.length > 0 ? (
         <div className="card table-wrap">
           <table>

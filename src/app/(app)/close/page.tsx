@@ -11,6 +11,7 @@ import { showMonth } from '../labour/data';
 import { loadAccounts, type BankMatch, type MoneyRow } from '../bankbook/data';
 import { lockMonth, unlockMonth } from './actions';
 import { SubmitButton } from '@/components/submit-button';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 /** Every check for a month on one page, then the lock: after it nothing dated in the month or before can be added or changed. */
 export default async function CloseMonthPage({ searchParams }: { searchParams: Promise<{ month?: string; error?: string }> }) {
@@ -70,16 +71,17 @@ export default async function CloseMonthPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <h1>{t('close.title')}</h1>
-      <p className="lede">{t('close.lede')}</p>
-      {asked.error && <p className="banner bad" role="alert">{asked.error}</p>}
-      <div className="toolbar">
-        <AutoForm action="/close" className="date-filter">
-          <label className="muted" htmlFor="close-month">{t('salary.month')}</label>
-          <input key={month} id="close-month" type="month" name="month" defaultValue={month} max={last} required />
-        </AutoForm>
-        <p className="hint">{lock ? t('close.lockedThrough', { date: showDate(lock) }) : t('close.neverLocked')}</p>
-      </div>
+      <CollapsiblePageHeader title={t('close.title')} bar={<span className="cph-context"><b>{showMonth(month)}</b></span>}>
+        <p className="lede">{t('close.lede')}</p>
+        {asked.error && <p className="banner bad" role="alert">{asked.error}</p>}
+        <div className="toolbar">
+          <AutoForm action="/close" className="date-filter">
+            <label className="muted" htmlFor="close-month">{t('salary.month')}</label>
+            <input key={month} id="close-month" type="month" name="month" defaultValue={month} max={last} required />
+          </AutoForm>
+          <p className="hint">{lock ? t('close.lockedThrough', { date: showDate(lock) }) : t('close.neverLocked')}</p>
+        </div>
+      </CollapsiblePageHeader>
       <h2>{showMonth(month)}</h2>
       <p className={`banner${left ? ' bad' : ''}`}>{left ? t('close.left', { count: left }) : t('close.allGood')}</p>
       <div className="card table-wrap flush"><table className="ledger">

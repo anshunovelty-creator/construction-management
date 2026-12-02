@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { AccountOptions } from '@/components/account-options';
-import { Icon } from '@/components/icons';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
@@ -12,6 +11,8 @@ import { payCost } from '../../report/actions';
 import { markOnBill, payService } from '../actions';
 import { loadUnpaid, type Unpaid } from '../data';
 import { SubmitButton } from '@/components/submit-button';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { BarFigure } from '@/app/(app)/party/shared';
 
 /** Costs typed as not paid yet: other costs on the daily reports of every site, and machine services. Pay each one, or say it is on a party's bill. */
 export default async function UnpaidPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -65,12 +66,13 @@ export default async function UnpaidPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <Link href="/bankbook/pay" className="back"><Icon name="chevronLeft" size={16} /> {t('payList.party.title', { firm: firm.name })}</Link>
-      <h1>{t('unpaid.title')}</h1>
-      <p className="lede">{t('unpaid.lede', { firm: firm.name })}</p>
-      {error && <p className="banner bad" role="alert">{error}</p>}
-      {accounts.length === 0 && <p className="banner bad">{t('party.needAccount')} <Link href="/masters/money-accounts" className="underline">{t('party.goSetup')}</Link></p>}
-      <div className="stats"><Stat label={t('party.balance')} value={showPaise(open.reduce((s, r) => s + r.amount, 0))} tone={open.length > 0 ? 'owe' : 'done'} note={t('unpaid.count', { count: open.length })} /></div>
+      <CollapsiblePageHeader back={{ href: '/bankbook/pay', label: t('payList.party.title', { firm: firm.name }) }} title={t('unpaid.title')}
+        bar={<BarFigure label={t('party.balance')} value={showPaise(open.reduce((s, r) => s + r.amount, 0))} tone={open.length > 0 ? 'owe' : 'done'} to="balance" />}>
+        <p className="lede">{t('unpaid.lede', { firm: firm.name })}</p>
+        {error && <p className="banner bad" role="alert">{error}</p>}
+        {accounts.length === 0 && <p className="banner bad">{t('party.needAccount')} <Link href="/masters/money-accounts" className="underline">{t('party.goSetup')}</Link></p>}
+        <div className="stats"><Stat morph="balance" label={t('party.balance')} value={showPaise(open.reduce((s, r) => s + r.amount, 0))} tone={open.length > 0 ? 'owe' : 'done'} note={t('unpaid.count', { count: open.length })} /></div>
+      </CollapsiblePageHeader>
       {open.length > 0 ? table(open) : <p className="card empty-state">{t('unpaid.none')}</p>}
       {billed.length > 0 && (
         <details className="mt-6">

@@ -7,6 +7,8 @@ import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { MoneyCell, Stat } from '../party/shared';
 import { loadFamilies } from './data';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { BarFigure } from '@/app/(app)/party/shared';
 
 /**
  * Everyone in Labour payment, a family to a line: a single worker is a family of one, and a family's members are paid
@@ -21,26 +23,23 @@ export default async function LabourPage() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>{t('labour.title')}</h1>
-          <p className="lede">{t('labour.lede')}</p>
-        </div>
+      <CollapsiblePageHeader title={t('labour.title')} bar={<>
+        {families.length > 0 && <RowFilter table="labour" label={t('labour.search')} placeholder={t('labour.searchHint')} none={t('labour.searchNone')} />}
+        <BarFigure label={t('party.balance')} value={showPaise(toPay)} tone="owe" to="balance" />
         <Link href="/labour/new" className="btn">{t('labour.addWorker')}</Link>
-      </div>
+      </>}>
+      <p className="lede">{t('labour.lede')}</p>
 
-      <div className="stats">
-        <Stat label={t('party.balance')} value={showPaise(toPay)} note={t('labour.people', { count: families.reduce((n, f) => n + f.members.length, 0) })} tone="owe" />
-        <Stat label={t('party.statuses.extra')} value={showPaise(-extra)} note={t('labour.extraNote')} tone="done" />
-      </div>
+        <div className="stats">
+          <Stat morph="balance" label={t('party.balance')} value={showPaise(toPay)} note={t('labour.people', { count: families.reduce((n, f) => n + f.members.length, 0) })} tone="owe" />
+          <Stat label={t('party.statuses.extra')} value={showPaise(-extra)} note={t('labour.extraNote')} tone="done" />
+        </div>
 
+      </CollapsiblePageHeader>
       {families.length === 0 ? (
         <p className="card empty-state">{t('labour.none')}</p>
       ) : (
         <>
-          <div className="toolbar">
-            <RowFilter table="labour" label={t('labour.search')} placeholder={t('labour.searchHint')} none={t('labour.searchNone')} />
-          </div>
           <div className="card table-wrap flush hide-when-empty">
             <table className="ledger clickable" id="labour">
               <thead>

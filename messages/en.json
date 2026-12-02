@@ -971,7 +971,7 @@
     "menuTitle": "Work in",
     "switchFailed": "Could not switch firm. Try again.",
     "for": "For {firm}",
-    "workingIn": "Working in {firm}",
+    "workingIn": "Working in",
     "otherWeOwe": "Other firm: {us} will owe {them}",
     "otherTheyOwe": "Other firm: {them} will owe {us}",
     "common": "Common",
@@ -1278,7 +1278,16 @@
     "input": "From a party (claim back)",
     "output": "To a client (owed)",
     "amount": "GST",
-    "billTotal": "Bill total"
+    "billTotal": "Bill total",
+    "owedShort": "GST owed",
+    "owedNote": "On our bills to clients",
+    "claimShort": "To claim back",
+    "claimNote": "On bills from parties",
+    "paidNote": "Paid to the government",
+    "toPayShort": "GST left to pay",
+    "toPayNote": "Owed, less claim and paid",
+    "creditShort": "GST credit left",
+    "creditNote": "More to claim back than we owe"
   },
   "newMaterial": {
     "addAs": "＋ Add “{name}” as a new material",

@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { sumFigures } from '@/lib/ledger/party';
@@ -6,7 +5,8 @@ import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { loadFirmParties, MoneyCell, PercentBar, Stat } from '../party/shared';
 import { ListLink } from '@/components/list-link';
-import { Icon } from '@/components/icons';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { BarFigure } from '@/app/(app)/party/shared';
 
 /** The workbook's Dashboard sheet for the working firm: big totals, counts by status, the top 5 and a bar per party. */
 export default async function DashboardPage() {
@@ -22,31 +22,28 @@ export default async function DashboardPage() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>{t('dashboard.title', { firm: firm.name })}</h1>
-          <p className="lede">{t('dashboard.lede')}</p>
+      <CollapsiblePageHeader back={{ href: '/', label: t('party.home') }} title={t('dashboard.title', { firm: firm.name })}
+        bar={<BarFigure label={t('party.balance')} value={showPaise(sum.toPay)} tone="owe" to="balance" />}>
+      <p className="lede">{t('dashboard.lede')}</p>
+
+        <div className="stats big">
+          <Stat label={t('party.total')} value={showPaise(sum.total)} />
+          <Stat label={t('party.paid')} value={showPaise(sum.paid)} tone="done" />
+          <Stat label={t('party.balance')} value={showPaise(sum.toPay)} tone="owe" morph="balance" note={t('party.balanceNote')} />
+          {sum.extra > 0 && <Stat label={t('party.statuses.extra')} value={showPaise(-sum.extra)} tone="done" note={t('party.extraNote')} />}
+          <Stat label={t('party.percentPaid')} value={`${sum.percentPaid}%`} />
         </div>
-        <Link href="/" className="btn ghost"><Icon name="chevronLeft" size={16} /> {t('party.home')}</Link>
-      </div>
+        <div className="stats">
+          <Stat label={t('party.opening')} value={showPaise(sum.opening)} />
+          <Stat label={t('dashboard.newBills')} value={showPaise(sum.bills)} />
+          <Stat label={t('dashboard.parties')} value={String(parties.length)} />
+          <Stat label={t('party.statuses.cleared')} value={String(count('cleared'))} />
+          <Stat label={t('party.statuses.partPaid')} value={String(count('partPaid'))} />
+          <Stat label={t('party.statuses.pending')} value={String(count('pending'))} />
+          <Stat label={t('party.statuses.extra')} value={String(count('extra'))} />
+        </div>
 
-      <div className="stats big">
-        <Stat label={t('party.total')} value={showPaise(sum.total)} />
-        <Stat label={t('party.paid')} value={showPaise(sum.paid)} tone="done" />
-        <Stat label={t('party.balance')} value={showPaise(sum.toPay)} tone="owe" note={t('party.balanceNote')} />
-        {sum.extra > 0 && <Stat label={t('party.statuses.extra')} value={showPaise(-sum.extra)} tone="done" note={t('party.extraNote')} />}
-        <Stat label={t('party.percentPaid')} value={`${sum.percentPaid}%`} />
-      </div>
-      <div className="stats">
-        <Stat label={t('party.opening')} value={showPaise(sum.opening)} />
-        <Stat label={t('dashboard.newBills')} value={showPaise(sum.bills)} />
-        <Stat label={t('dashboard.parties')} value={String(parties.length)} />
-        <Stat label={t('party.statuses.cleared')} value={String(count('cleared'))} />
-        <Stat label={t('party.statuses.partPaid')} value={String(count('partPaid'))} />
-        <Stat label={t('party.statuses.pending')} value={String(count('pending'))} />
-        <Stat label={t('party.statuses.extra')} value={String(count('extra'))} />
-      </div>
-
+      </CollapsiblePageHeader>
       {top.length > 0 && (
         <section className="card">
           <h2>{t('dashboard.top5')}</h2>

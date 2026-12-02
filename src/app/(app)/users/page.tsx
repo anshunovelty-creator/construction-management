@@ -6,6 +6,7 @@ import { NEW_USER_FIELDS } from '@/lib/masters/registry';
 import { createClient } from '@/lib/supabase/server';
 import { loadChoices } from '../masters/options';
 import { createUser } from './actions';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 export default async function UsersPage() {
   await requireProfile('owner');
@@ -18,7 +19,7 @@ export default async function UsersPage() {
 
   return (
     <>
-      <h1>{t('users.title')}</h1>
+      <CollapsiblePageHeader title={t('users.title')} />
       <div className="overflow-x-auto">
         <table>
           <thead>

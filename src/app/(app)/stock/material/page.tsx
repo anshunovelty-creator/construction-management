@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { Icon } from '@/components/icons';
 import { PrintButton } from '@/components/print-button';
 import { requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
@@ -9,6 +8,7 @@ import { passbook, QTY, usedNote, type Used } from '@/lib/stock';
 import { createClient } from '@/lib/supabase/server';
 import { showDate, todayInIndia } from '../../entries/data';
 import type { ArrivalRow } from '../arrivals';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 interface UseRow extends Used { id: string; remark: string; mix_name: string }
 
@@ -50,18 +50,9 @@ export default async function MaterialPassbookPage({ searchParams }: {
 
   return (
     <>
-      <p className="mb-2 no-print">
-        <Link href={`/stock?site=${site.id}&from=${from}&to=${to}`} className="back">
-          <Icon name="chevronLeft" size={16} /> {t('stock.title')}
-        </Link>
-      </p>
-      <div className="ledger-head">
-        <div>
-          <h1>{material.name}</h1>
-          <p className="muted">{site.name} · {period}</p>
-        </div>
-        <PrintButton label={t('report.print')} title={`${material.name} - ${site.name} - ${period}`} />
-      </div>
+      <CollapsiblePageHeader back={{ href: `/stock?site=${site.id}&from=${from}&to=${to}`, label: t('stock.title') }} title={material.name}
+        actions={<PrintButton label={t('report.print')} title={`${material.name} - ${site.name} - ${period}`} />}
+        bar={<span className="cph-context"><b>{site.name} · {period}</b></span>} />
 
       <div className="card table-wrap flush">
         <table className="ledger statement">

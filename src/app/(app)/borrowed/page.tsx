@@ -11,6 +11,8 @@ import { postMoney } from '../entries/actions';
 import { todayInIndia } from '../entries/data';
 import { BalanceCell, MoneyCell, Stat } from '../party/shared';
 import { loadLenders, pickable } from './data';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { BarFigure } from '@/app/(app)/party/shared';
 
 /** Money → Borrowed money: each person who lent the working firm money, with what is left to return. */
 export default async function BorrowedPage() {
@@ -30,22 +32,23 @@ export default async function BorrowedPage() {
 
   return (
     <>
-      <h1>{t('borrowed.title')}</h1>
-      <p className="lede">{t('borrowed.lede')}</p>
-      {accounts.length === 0 ? (
-        <p className="banner bad">{t('borrowed.noAccount')} <Link href="/masters/money-accounts" className="underline">{t('party.goSetup')}</Link></p>
-      ) : (
-        <div className="quick-add no-print"><div className="quick-buttons">
-          {popup('in', 'loan_in', t('borrowed.borrow'))}
-          {popup('out', 'loan_out', t('borrowed.give'))}
-          <Link href="/masters/parties#add" className="btn big ghost"><Icon name="parties" /> {t('borrowed.addPerson')}</Link>
-        </div></div>
-      )}
+      <CollapsiblePageHeader title={t('borrowed.title')} bar={<BarFigure label={t('borrowed.left')} value={showPaise(left)} tone="owe" to="left" />}>
+        <p className="lede">{t('borrowed.lede')}</p>
+        {accounts.length === 0 ? (
+          <p className="banner bad">{t('borrowed.noAccount')} <Link href="/masters/money-accounts" className="underline">{t('party.goSetup')}</Link></p>
+        ) : (
+          <div className="quick-add no-print"><div className="quick-buttons">
+            {popup('in', 'loan_in', t('borrowed.borrow'))}
+            {popup('out', 'loan_out', t('borrowed.give'))}
+            <Link href="/masters/parties#add" className="btn big ghost"><Icon name="parties" /> {t('borrowed.addPerson')}</Link>
+          </div></div>
+        )}
 
-      <div className="stats">
-        <Stat label={t('borrowed.left')} value={showPaise(left)} tone="owe" />
-      </div>
+        <div className="stats">
+          <Stat label={t('borrowed.left')} value={showPaise(left)} tone="owe" morph="left" />
+        </div>
 
+      </CollapsiblePageHeader>
       <div className="card table-wrap flush">
         <table className="ledger clickable">
           <thead>

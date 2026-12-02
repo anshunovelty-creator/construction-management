@@ -15,6 +15,8 @@ import { loadSalaryPeople, onTab, shownTabs, TAB_LABEL, TAB_PATH, type SalaryTab
 import { MonthCells, MonthForm } from './month-cells';
 import { PeriodBar, periodQuery } from './period';
 import { PfSwitch } from './pf-switch';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { BarFigure } from '@/app/(app)/party/shared';
 
 /**
  * The Salary sheet for staff over a period, or for labour (whose days, OT and salary are typed here) over a month: what each earned, PF cut (switched per person, or for everyone),
@@ -135,40 +137,41 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
 
   return (
     <>
-      <div className="page-head">
-        <h1>{t('salary.title')}</h1>
+      <CollapsiblePageHeader title={t('salary.title')} bar={<>
+        {labour && rows.length > 0 && <RowFilter table="salary-sheet" label={t('labour.search')} placeholder={t('labour.searchHint')} none={t('labour.searchNone')} />}
+        <BarFigure label={t('salary.left')} value={showPaise(toPay('balance'))} tone={toPay('balance') > 0 ? 'owe' : 'done'} to="left" />
         <Link href={`/salary/pay?kind=${tab}`} className="btn no-print">{t('pay.salaryButton')}</Link>
-      </div>
-      <nav className="subnav no-print" aria-label={t('salary.title')}>
-        {shownTabs(Boolean(working?.firm.runs_labour)).map((k) => (
-          <Link key={k} href={`${TAB_PATH[k]}?${query}`} className="nav-link" aria-current={k === tab ? 'page' : undefined}>
-            {t(TAB_LABEL[k])}
-          </Link>
-        ))}
-      </nav>
-      <p className="lede">{tab === 'operator' ? t('salary.ledeOperators', { firm: working?.firm.name ?? '' }) : t(kind === 'staff' ? 'salary.ledeStaff' : 'salary.ledeLabour')}</p>
-      {asked.taxError && <p className="banner bad" role="alert">{asked.taxError}</p>}
-      {asked.error && <p className="banner bad">{t(`labour.errors.${asked.error}`)}</p>}
-      <PeriodBar path={path} period={period} today={today} t={t} monthOnly={labour} />
-      <p className="muted">{t('salary.showing', { from: showDate(period.from), to: showDate(period.to) })}</p>
-      <div className="stats one-row" aria-label={t('party.summary')}>
-        <Stat label={t('salary.kpi.people')} value={String(rows.length)} />
-        <Stat label={t('salary.salary')} value={showPaise(sum('salary'))}
-          note={labour ? t('salary.kpi.salaryNoteDays', { days: sum('days'), ot: sum('otHours') }) : undefined} />
-        <Stat label={t('salary.net')} value={showPaise(sum('net'))} note={t('salary.kpi.netNote')} />
-        <Stat label={t('salary.before')} value={showPaise(toPay('before'))} tone={toPay('before') > 0 ? 'owe' : undefined} note={t('salary.kpi.beforeNote')} />
-        <Stat label={t('salary.left')} value={showPaise(toPay('balance'))} tone={toPay('balance') > 0 ? 'owe' : 'done'}
-          note={t('salary.kpi.leftNote', { count: rows.filter((r) => r.balance > 0).length })} />
-        {extra < 0 && <Stat label={t('party.statuses.extra')} value={showPaise(extra)} tone="done"
-          note={t('salary.kpi.extraNote', { count: rows.filter((r) => r.balance < 0).length })} />}
-      </div>
+      </>}>
+        <nav className="subnav no-print" aria-label={t('salary.title')}>
+          {shownTabs(Boolean(working?.firm.runs_labour)).map((k) => (
+            <Link key={k} href={`${TAB_PATH[k]}?${query}`} className="nav-link" aria-current={k === tab ? 'page' : undefined}>
+              {t(TAB_LABEL[k])}
+            </Link>
+          ))}
+        </nav>
+        <p className="lede">{tab === 'operator' ? t('salary.ledeOperators', { firm: working?.firm.name ?? '' }) : t(kind === 'staff' ? 'salary.ledeStaff' : 'salary.ledeLabour')}</p>
+        {asked.taxError && <p className="banner bad" role="alert">{asked.taxError}</p>}
+        {asked.error && <p className="banner bad">{t(`labour.errors.${asked.error}`)}</p>}
+        <PeriodBar path={path} period={period} today={today} t={t} monthOnly={labour} />
+        <p className="muted">{t('salary.showing', { from: showDate(period.from), to: showDate(period.to) })}</p>
+        <div className="stats one-row" aria-label={t('party.summary')}>
+          <Stat label={t('salary.kpi.people')} value={String(rows.length)} />
+          <Stat label={t('salary.salary')} value={showPaise(sum('salary'))}
+            note={labour ? t('salary.kpi.salaryNoteDays', { days: sum('days'), ot: sum('otHours') }) : undefined} />
+          <Stat label={t('salary.net')} value={showPaise(sum('net'))} note={t('salary.kpi.netNote')} />
+          <Stat label={t('salary.before')} value={showPaise(toPay('before'))} tone={toPay('before') > 0 ? 'owe' : undefined} note={t('salary.kpi.beforeNote')} />
+          <Stat morph="left" label={t('salary.left')} value={showPaise(toPay('balance'))} tone={toPay('balance') > 0 ? 'owe' : 'done'}
+            note={t('salary.kpi.leftNote', { count: rows.filter((r) => r.balance > 0).length })} />
+          {extra < 0 && <Stat label={t('party.statuses.extra')} value={showPaise(extra)} tone="done"
+            note={t('salary.kpi.extraNote', { count: rows.filter((r) => r.balance < 0).length })} />}
+        </div>
+      </CollapsiblePageHeader>
       {pfPaid !== null && working && <TaxPaid reason="pf_paid" month={pfMonth} left={0} accounts={accounts} today={today} back={`${path}?${query}`} />}
       {pfPaid !== null && <p className="hint">{t('tax.pfHint')}</p>}
       {rows.length === 0 ? (
         <p className="card empty-state">{t('salary.none')}</p>
       ) : labour ? (
         <>
-          <div className="toolbar no-print"><RowFilter table="salary-sheet" label={t('labour.search')} placeholder={t('labour.searchHint')} none={t('labour.searchNone')} /></div>
           <MonthForm key={period.month} action={saveSalaryMonth.bind(null, period.month!)}>{table}</MonthForm>
         </>
       ) : table}

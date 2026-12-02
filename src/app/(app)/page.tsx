@@ -13,6 +13,8 @@ import { OurFirms } from './between/our-firms';
 import { showDate } from './entries/data';
 import { loadFirmParties, MoneyCell, PercentBar, Stat, StatusPill } from './party/shared';
 import { Icon } from '@/components/icons';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { BarFigure } from '@/app/(app)/party/shared';
 
 /** Home: every party the working firm owes, one line each, like the Index sheet of the outstanding workbook. */
 export default async function PartyIndexPage() {
@@ -36,23 +38,26 @@ export default async function PartyIndexPage() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>{t('party.indexTitle', { firm: firm.name })}</h1>
-          <p className="lede">{t('party.indexLede')}</p>
-        </div>
-        <Link href="/dashboard" className="btn ghost">{t('nav.dashboard')} <Icon name="arrowRight" size={16} /></Link>
-      </div>
+      <CollapsiblePageHeader title={t('party.indexTitle', { firm: firm.name })} short={t('nav.parties')}
+        bar={parties.length > 0 && <>
+          <BarFigure size="wide" label={t('party.total')} value={showPaise(sum.total)} to="total" />
+          <BarFigure size="minor" label={t('party.paid')} value={showPaise(sum.paid)} tone="done" to="paid" />
+          <BarFigure label={t('party.balance')} value={showPaise(sum.toPay + toFirms)} tone="owe" to="balance" />
+          {sum.extra > 0 && <BarFigure size="wide" label={t('party.statuses.extra')} value={showPaise(-sum.extra)} tone="done" to="extra" />}
+        </>}
+        actions={<Link href="/dashboard" className="btn ghost">{t('nav.dashboard')} <Icon name="arrowRight" size={16} /></Link>}>
+      <p className="lede">{t('party.indexLede')}</p>
+      {parties.length > 0 && <div className="stats">
+        <Stat morph="total" label={t('party.total')} value={showPaise(sum.total)} note={t('party.partyCount', { count: parties.length })} />
+        <Stat morph="paid" label={t('party.paid')} value={showPaise(sum.paid)} note={t('party.percentNote', { percent: sum.percentPaid })} tone="done" />
+        <Stat morph="balance" label={t('party.balance')} value={showPaise(sum.toPay + toFirms)} note={toFirms > 0 ? t('party.balanceNoteFirms', { amount: showPaise(toFirms) }) : t('party.balanceNote')} tone="owe" />
+        {sum.extra > 0 && <Stat morph="extra" label={t('party.statuses.extra')} value={showPaise(-sum.extra)} note={t('party.extraNote')} tone="done" />}
+      </div>}
 
+      </CollapsiblePageHeader>
       {parties.length === 0 && <p className="card empty">{t('party.empty')}</p>}
       {parties.length + quiet.length > 0 && (
         <>
-          {parties.length > 0 && <div className="stats">
-            <Stat label={t('party.total')} value={showPaise(sum.total)} note={t('party.partyCount', { count: parties.length })} />
-            <Stat label={t('party.paid')} value={showPaise(sum.paid)} note={t('party.percentNote', { percent: sum.percentPaid })} tone="done" />
-            <Stat label={t('party.balance')} value={showPaise(sum.toPay + toFirms)} note={toFirms > 0 ? t('party.balanceNoteFirms', { amount: showPaise(toFirms) }) : t('party.balanceNote')} tone="owe" />
-            {sum.extra > 0 && <Stat label={t('party.statuses.extra')} value={showPaise(-sum.extra)} note={t('party.extraNote')} tone="done" />}
-          </div>}
 
           <div className="toolbar">
             <RowFilter table="parties" label={t('party.search')} placeholder={t('party.searchHint')} none={t('party.searchNone')} />

@@ -132,10 +132,9 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
           {ledgerFilters}
         </CollapsiblePageHeader>
       ) : (
-        <>
-          <div className="ledger-head no-print"><h1>{t('ledger.title')}</h1></div>
+        <CollapsiblePageHeader className="no-print" title={t('ledger.title')}>
           {ledgerFilters}
-        </>
+        </CollapsiblePageHeader>
       )}
 
       {!subject ? (

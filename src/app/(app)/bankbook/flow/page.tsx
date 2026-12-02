@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { AutoForm } from '@/components/auto-form';
-import { Icon } from '@/components/icons';
 import { PrintButton } from '@/components/print-button';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
@@ -10,6 +9,7 @@ import { lastMonth } from '@/lib/wages';
 import { todayInIndia } from '../../entries/data';
 import { showMonth } from '../../labour/data';
 import { MoneyCell, Stat } from '../../party/shared';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 interface FlowRow { firm_id: string; month: string; entry_type: string; between_firms: boolean; in_paise: number | string; out_paise: number | string; reason: string | null }
 
@@ -48,25 +48,19 @@ export default async function MoneyFlowPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <Link href="/bankbook" className="back no-print"><Icon name="chevronLeft" size={16} /> {t('nav.bankbook')}</Link>
-      <div className="ledger-head">
-        <div>
-          <p className="muted ledger-firm">{working.firm.name}</p>
-          <h1>{t('flow.title')}</h1>
-          <p className="muted">{showMonth(month)}</p>
+      <CollapsiblePageHeader back={{ href: '/bankbook', label: t('nav.bankbook') }} title={t('flow.title')} subtitle={working.firm.name}
+        actions={<PrintButton label={t('ledger.print')} />} bar={<span className="cph-context"><b>{showMonth(month)}</b></span>}>
+        <div className="card report-bar salary-bar no-print">
+          <nav className="filters" aria-label={t('salary.month')}>
+            {chip(query(thisMonth), month === thisMonth, t('salary.thisMonth'))}
+            {chip(query(lastMonth(thisMonth)), month === lastMonth(thisMonth), t('salary.lastMonth'))}
+          </nav>
+          <AutoForm action="/bankbook/flow" className="date-filter">
+            <label className="muted" htmlFor="flow-month">{t('salary.month')}</label>
+            <input key={month} id="flow-month" type="month" name="month" defaultValue={month} max={thisMonth} required />
+          </AutoForm>
         </div>
-        <PrintButton label={t('ledger.print')} />
-      </div>
-      <div className="card report-bar salary-bar no-print">
-        <nav className="filters" aria-label={t('salary.month')}>
-          {chip(query(thisMonth), month === thisMonth, t('salary.thisMonth'))}
-          {chip(query(lastMonth(thisMonth)), month === lastMonth(thisMonth), t('salary.lastMonth'))}
-        </nav>
-        <AutoForm action="/bankbook/flow" className="date-filter">
-          <label className="muted" htmlFor="flow-month">{t('salary.month')}</label>
-          <input key={month} id="flow-month" type="month" name="month" defaultValue={month} max={thisMonth} required />
-        </AutoForm>
-      </div>
+      </CollapsiblePageHeader>
       <div className="stats">
         <Stat label={t('flow.start')} value={showPaise(opening)} />
         <Stat label={t('flow.came')} value={showPaise(came)} tone="done" />

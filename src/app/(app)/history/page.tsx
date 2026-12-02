@@ -6,6 +6,7 @@ import { EDIT_USER_FIELDS, MASTERS, NEW_USER_FIELDS, type Field } from '@/lib/ma
 import { createClient } from '@/lib/supabase/server';
 import { loadNames } from '../entries/data';
 import { displayValue } from '../masters/options';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 interface Change {
   id: number;
@@ -83,8 +84,9 @@ export default async function HistoryPage() {
 
   return (
     <>
-      <h1>{t('history.title')}</h1>
-      <p className="lede">{t('history.lede')}</p>
+      <CollapsiblePageHeader title={t('history.title')}>
+        <p className="lede">{t('history.lede')}</p>
+      </CollapsiblePageHeader>
       <div className="overflow-x-auto">
         <table>
           <thead>

@@ -10,6 +10,7 @@ import { showDate, todayInIndia } from '../entries/data';
 import { MoneyCell, Stat } from '../party/shared';
 import { loadMachines } from './data';
 import { PaperPill } from './paper-pill';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 /** The client's AJAX machines: who has each one on rent, when it was last serviced, when the next service falls due, and how long its papers last. */
 export default async function MachinesPage() {
@@ -27,21 +28,17 @@ export default async function MachinesPage() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>{t('machines.title')}</h1>
-          <p className="lede">{t('machines.lede')}</p>
+      <CollapsiblePageHeader title={t('machines.title')} bar={<Link href="/machines/new" className="btn">{t('machines.add')}</Link>}>
+      <p className="lede">{t('machines.lede')}</p>
+
+        <div className="stats">
+          <Stat label={t('machines.count')} value={String(rows.filter((r) => r.is_active).length)} />
+          <Stat label={t('machines.totalCost')} value={showPaise(allCost)} />
         </div>
-        <Link href="/machines/new" className="btn">{t('machines.add')}</Link>
-      </div>
 
-      <div className="stats">
-        <Stat label={t('machines.count')} value={String(rows.filter((r) => r.is_active).length)} />
-        <Stat label={t('machines.totalCost')} value={showPaise(allCost)} />
-      </div>
+        {alerts > 0 && <p className="banner bad" role="alert">{t('machines.papers.alert', { count: alerts })}</p>}
 
-      {alerts > 0 && <p className="banner bad" role="alert">{t('machines.papers.alert', { count: alerts })}</p>}
-
+      </CollapsiblePageHeader>
       {rows.length === 0 ? (
         <p className="card empty-state">{t('machines.none')}</p>
       ) : (

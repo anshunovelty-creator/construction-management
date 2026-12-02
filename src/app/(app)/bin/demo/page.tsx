@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { requireProfile } from '@/lib/auth';
 import type { BinKind } from '@/lib/bin';
@@ -6,7 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { clearDemo } from '../actions';
 import { kindLabel } from '../labels';
 import { DemoClear } from './demo-clear';
-import { Icon } from '@/components/icons';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 /** A word "test" or "demo" anywhere in the name: "TEST Brick", "Test Raju", "Demo site 2". Not "Testing" or "Contest". */
 const DEMO = /\b(test|demo)\b/i;
@@ -33,9 +32,9 @@ export default async function DemoDataPage() {
 
   return (
     <>
-      <Link href="/bin" className="back"><Icon name="chevronLeft" size={16} /> {t('bin.title')}</Link>
-      <h1>{t('bin.demo.title')}</h1>
-      <p className="lede">{t('bin.demo.lede')}</p>
+      <CollapsiblePageHeader back={{ href: '/bin', label: t('bin.title') }} title={t('bin.demo.title')}>
+        <p className="lede">{t('bin.demo.lede')}</p>
+      </CollapsiblePageHeader>
       <DemoClear items={found} action={clearDemo} />
     </>
   );

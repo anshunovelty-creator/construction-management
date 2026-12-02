@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Icon } from '@/components/icons';
 import { requireProfile } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { loadFirms } from '../../between/data';
 import { addPlace, switchPlace } from '../supplied/actions';
 import type { Place } from '../supplied/data';
 import { SubmitButton } from '@/components/submit-button';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 /** Where labour is supplied: our own firms' sites, and outside customers. */
 export default async function LabourPlacesPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -23,10 +23,10 @@ export default async function LabourPlacesPage({ searchParams }: { searchParams:
 
   return (
     <>
-      <Link href="/labour/supplied" className="back"><Icon name="chevronLeft" size={16} /> {t('supplied.title')}</Link>
-      <h1>{t('supplied.places')}</h1>
-      <p className="lede">{t('supplied.placesLede')}</p>
-      {error && <p className="banner bad" role="alert">{t(`labour.errors.${error}`)}</p>}
+      <CollapsiblePageHeader back={{ href: '/labour/supplied', label: t('supplied.title') }} title={t('supplied.places')}>
+        <p className="lede">{t('supplied.placesLede')}</p>
+        {error && <p className="banner bad" role="alert">{t(`labour.errors.${error}`)}</p>}
+      </CollapsiblePageHeader>
       <form action={addPlace} className="card labour-form">
         <h2 className="labour-form-title">{t('supplied.addSite')}</h2>
         <input type="hidden" name="kind" value="site" />

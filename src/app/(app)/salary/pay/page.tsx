@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Icon } from '@/components/icons';
 import { PayPeople } from '@/components/pay-people';
 import { RowFilter } from '@/components/row-filter';
 import { OtherFirm } from '@/components/other-firm';
@@ -11,6 +10,7 @@ import { todayInIndia } from '../../entries/data';
 import { payPeople } from '../../pay/actions';
 import { payAccounts } from '../../pay/data';
 import { loadSalaryPeople, onTab, shownTabs, TAB_LABEL, TAB_PATH, type SalaryTab } from '../data';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 /** Pays salaries or advances to many people at once, as one line in one account's bankbook. ?kind=worker for the skill workers, ?kind=operator for the AJAX machine operators. */
 export default async function PaySalaryPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
@@ -30,13 +30,13 @@ export default async function PaySalaryPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <Link href={TAB_PATH[kind]} className="back"><Icon name="chevronLeft" size={16} /> {t('salary.title')}</Link>
-      <h1>{t('pay.salaryTitle', { firm: working.firm.name })}</h1>
-      <p className="lede">{t('pay.lede')}</p>
-      <nav className="subnav" aria-label={t('salary.title')}>
-        {shownTabs(Boolean(working.firm.runs_labour)).map((k) => <Link key={k} href={`/salary/pay?kind=${k}`} className="nav-link" aria-current={k === kind ? 'page' : undefined}>{t(TAB_LABEL[k])}</Link>)}
-      </nav>
-      {rows.length > 0 && <div className="toolbar"><RowFilter table="pay-people" label={t('labour.search')} placeholder={t('labour.searchHint')} none={t('labour.searchNone')} /></div>}
+      <CollapsiblePageHeader back={{ href: TAB_PATH[kind], label: t('salary.title') }} title={t('pay.salaryTitle', { firm: working.firm.name })}
+        bar={rows.length > 0 && <RowFilter table="pay-people" label={t('labour.search')} placeholder={t('labour.searchHint')} none={t('labour.searchNone')} />}>
+        <p className="lede">{t('pay.lede')}</p>
+        <nav className="subnav" aria-label={t('salary.title')}>
+          {shownTabs(Boolean(working.firm.runs_labour)).map((k) => <Link key={k} href={`/salary/pay?kind=${k}`} className="nav-link" aria-current={k === kind ? 'page' : undefined}>{t(TAB_LABEL[k])}</Link>)}
+        </nav>
+      </CollapsiblePageHeader>
       <PayPeople key={kind} rows={rows} accounts={accounts} today={today} save={payPeople.bind(null, 'salary')} />
     </>
   );

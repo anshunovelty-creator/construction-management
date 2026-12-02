@@ -8,6 +8,7 @@ import { lastMonth } from '@/lib/wages';
 import { loadNames, showDate, todayInIndia } from '../entries/data';
 import { MoneyCell } from '../party/shared';
 import { payAccounts } from '../pay/data';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 interface TdsRow {
   entry_id: string;
@@ -52,9 +53,10 @@ export default async function TdsPage({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <h1>{t('tds.title')}</h1>
-      <p className="lede">{t('tds.lede')}</p>
-      {asked.taxError && <p className="banner bad" role="alert">{asked.taxError}</p>}
+      <CollapsiblePageHeader title={t('tds.title')}>
+        <p className="lede">{t('tds.lede')}</p>
+        {asked.taxError && <p className="banner bad" role="alert">{asked.taxError}</p>}
+      </CollapsiblePageHeader>
       <div className="card table-wrap flush">
         <table className="ledger">
           <thead><tr><th>{t('fields.firm_id')}</th><th className="num">{t('tax.tdsKept')}</th><th className="num">{t('tax.paid')}</th><th className="num">{t('tax.tdsLeft')}</th><th className="num">{t('tax.tdsCut')}</th><th className="num">{t('tax.tdsBack')}</th><th className="num">{t('tax.tdsClaim')}</th></tr></thead>

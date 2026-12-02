@@ -16,6 +16,7 @@ import { confirmSupplied, savePlaces } from './actions';
 import { loadConfirmed, loadSupplied } from './data';
 import { PlacesForm } from './places-form';
 import { SubmitButton } from '@/components/submit-button';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 const ERRORS = new Set(['date', 'no_labour_firm', 'unplaced', 'need_both', 'not_saved']);
 
@@ -54,41 +55,41 @@ export default async function LabourSuppliedPage({ searchParams }: { searchParam
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>{t('supplied.title')}</h1>
-          <p className="lede">{t(office ? 'supplied.lede' : 'supplied.ledeLabour')}</p>
-        </div>
-        {office && <Link href="/labour/places" className="btn ghost">{t('supplied.places')}</Link>}
-      </div>
-      {asked.error && <p className="banner bad" role="alert">{ERRORS.has(asked.error) ? t(`supplied.errors.${asked.error}`) : asked.error}</p>}
-      {asked.refused && (
-        <div className="banner bad" role="alert">
-          <div>
-            <p>{t('supplied.refused', { month: showMonth(month) })}</p>
-            <ul className="refused">{asked.refused.split('\n').slice(0, 20).map((line) => <li key={line}>{line}</li>)}</ul>
+      <CollapsiblePageHeader title={t('supplied.title')}
+        actions={office && <Link href="/labour/places" className="btn ghost">{t('supplied.places')}</Link>}
+        bar={<>
+          {rows.length > 0 && <RowFilter table="supplied" label={t('labour.search')} placeholder={t('labour.searchHint')} none={t('labour.searchNone')} />}
+          <span className="cph-context"><b>{showMonth(month)}</b></span>
+        </>}>
+      <p className="lede">{t(office ? 'supplied.lede' : 'supplied.ledeLabour')}</p>
+        {asked.error && <p className="banner bad" role="alert">{ERRORS.has(asked.error) ? t(`supplied.errors.${asked.error}`) : asked.error}</p>}
+        {asked.refused && (
+          <div className="banner bad" role="alert">
+            <div>
+              <p>{t('supplied.refused', { month: showMonth(month) })}</p>
+              <ul className="refused">{asked.refused.split('\n').slice(0, 20).map((line) => <li key={line}>{line}</li>)}</ul>
+            </div>
           </div>
+        )}
+        {asked.confirmed && <p className="banner" role="status">{t('supplied.done', { month: showMonth(month) })}</p>}
+        {office && !supplier && <p className="banner bad"><span>{t('supplied.errors.no_labour_firm')} <Link href="/masters/firms" className="underline">{t('party.goSetup')}</Link></span></p>}
+
+        {office && (
+          <div className="stats">
+            <Stat label={t('supplied.chargedIn', { month: showMonth(month) })} value={showPaise(charged)} />
+            <Stat label={t('supplied.paidIn')} value={showPaise(paid)} />
+            <Stat label={t(charged >= paid ? 'supplied.keeps' : 'supplied.loses')} value={showPaise(Math.abs(charged - paid))} tone={charged > paid ? 'done' : charged < paid ? 'owe' : undefined} />
+          </div>
+        )}
+
+        <div className="toolbar">
+          <AutoForm action="/labour/supplied" className="date-filter">
+            <label className="muted" htmlFor="supplied-month">{t('labour.month')}</label>
+            <input key={month} id="supplied-month" type="month" name="month" defaultValue={month} max={thisMonth} required />
+          </AutoForm>
         </div>
-      )}
-      {asked.confirmed && <p className="banner" role="status">{t('supplied.done', { month: showMonth(month) })}</p>}
-      {office && !supplier && <p className="banner bad"><span>{t('supplied.errors.no_labour_firm')} <Link href="/masters/firms" className="underline">{t('party.goSetup')}</Link></span></p>}
 
-      {office && (
-        <div className="stats">
-          <Stat label={t('supplied.chargedIn', { month: showMonth(month) })} value={showPaise(charged)} />
-          <Stat label={t('supplied.paidIn')} value={showPaise(paid)} />
-          <Stat label={t(charged >= paid ? 'supplied.keeps' : 'supplied.loses')} value={showPaise(Math.abs(charged - paid))} tone={charged > paid ? 'done' : charged < paid ? 'owe' : undefined} />
-        </div>
-      )}
-
-      <div className="toolbar">
-        {rows.length > 0 && <RowFilter table="supplied" label={t('labour.search')} placeholder={t('labour.searchHint')} none={t('labour.searchNone')} />}
-        <AutoForm action="/labour/supplied" className="date-filter">
-          <label className="muted" htmlFor="supplied-month">{t('labour.month')}</label>
-          <input key={month} id="supplied-month" type="month" name="month" defaultValue={month} max={thisMonth} required />
-        </AutoForm>
-      </div>
-
+      </CollapsiblePageHeader>
       {rows.length === 0 ? <p className="card empty-state">{t('supplied.none')}</p>
         : places.length === 0 ? <p className="card empty-state">{t(office ? 'supplied.noPlaces' : 'supplied.noPlacesLabour')} {office && <Link href="/labour/places" className="underline">{t('supplied.places')}</Link>}</p>
           : <PlacesForm key={`${month}${JSON.stringify(rows.map((r) => r.lines))}`} rows={rows} places={offered.map(({ id, name }) => ({ id, name }))} action={savePlaces.bind(null, month)} />}

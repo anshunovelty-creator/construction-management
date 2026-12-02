@@ -11,6 +11,8 @@ import { loadNames, showDate, todayInIndia } from '../entries/data';
 import { showMonth } from '../labour/data';
 import { payAccounts } from '../pay/data';
 import { MoneyCell } from '../party/shared';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { BarFigure, Stat } from '@/app/(app)/party/shared';
 
 interface GstRow {
   entry_id: string;
@@ -62,30 +64,35 @@ export default async function GstPage({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <h1>{t('gst.title')}</h1>
-      <p className="lede">{t('gst.lede')}</p>
-      {asked.taxError && <p className="banner bad" role="alert">{asked.taxError}</p>}
-      <div className="card report-bar salary-bar no-print">
-        <nav className="filters" aria-label={t('salary.month')}>
-          <Link href={link(undefined)} className={`chip${month ? '' : ' on'}`}>{t('gst.all')}</Link>
-          <Link href={link(thisMonth)} className={`chip${month === thisMonth ? ' on' : ''}`}>{t('salary.thisMonth')}</Link>
-          <Link href={link(lastMonth(thisMonth))} className={`chip${month === lastMonth(thisMonth) ? ' on' : ''}`}>{t('salary.lastMonth')}</Link>
-        </nav>
-        <AutoForm action="/gst" className="date-filter">
-          <label className="muted" htmlFor="gst-month">{t('salary.month')}</label>
-          <input key={month} id="gst-month" type="month" name="month" defaultValue={month ?? ''} max={thisMonth} required />
-        </AutoForm>
-      </div>
-      {month && <h2>{showMonth(month)}</h2>}
-      <dl className="bill-totals">
-        <div><dt>{t('gst.owed')}</dt><dd className={mine.owed ? 'minus' : undefined}>{showPaise(mine.owed)}</dd></div>
-        <div><dt>{t('gst.toClaim')}</dt><dd className={mine.claim ? 'plus' : undefined}>{showPaise(mine.claim)}</dd></div>
-        <div><dt>{t('tax.paid')}</dt><dd>{showPaise(mine.paid)}</dd></div>
-        <div className="grand">
-          <dt>{t(mine.credit ? 'gst.credit' : 'gst.toPay')}</dt>
-          <dd className={mine.credit ? 'plus' : mine.toPay ? 'minus' : undefined}>{showPaise(mine.credit || mine.toPay)}</dd>
+      <CollapsiblePageHeader title={t('gst.title')} bar={<>
+        <span className="cph-context"><b>{month ? showMonth(month) : t('gst.all')}</b></span>
+        <BarFigure size="minor" label={t('gst.owedShort')} value={showPaise(mine.owed)} tone={mine.owed ? 'owe' : undefined} to="owed" />
+        <BarFigure size="wide" label={t('gst.claimShort')} value={showPaise(mine.claim)} tone={mine.claim ? 'done' : undefined} to="claim" />
+        <BarFigure size="wide" label={t('tax.paid')} value={showPaise(mine.paid)} to="paid" />
+        <BarFigure label={t(mine.credit ? 'gst.creditShort' : 'gst.toPayShort')} value={showPaise(mine.credit || mine.toPay)} tone={mine.credit ? 'done' : mine.toPay ? 'owe' : undefined} to="left" />
+      </>}>
+        <p className="lede">{t('gst.lede')}</p>
+        {asked.taxError && <p className="banner bad" role="alert">{asked.taxError}</p>}
+        <div className="card report-bar salary-bar no-print">
+          <nav className="filters" aria-label={t('salary.month')}>
+            <Link href={link(undefined)} className={`chip${month ? '' : ' on'}`}>{t('gst.all')}</Link>
+            <Link href={link(thisMonth)} className={`chip${month === thisMonth ? ' on' : ''}`}>{t('salary.thisMonth')}</Link>
+            <Link href={link(lastMonth(thisMonth))} className={`chip${month === lastMonth(thisMonth) ? ' on' : ''}`}>{t('salary.lastMonth')}</Link>
+          </nav>
+          <AutoForm action="/gst" className="date-filter">
+            <label className="muted" htmlFor="gst-month">{t('salary.month')}</label>
+            <input key={month} id="gst-month" type="month" name="month" defaultValue={month ?? ''} max={thisMonth} required />
+          </AutoForm>
         </div>
-      </dl>
+        <div className="stats one-row" aria-label={t('party.summary')}>
+          <Stat morph="owed" label={t('gst.owedShort')} value={showPaise(mine.owed)} tone={mine.owed ? 'owe' : undefined} note={t('gst.owedNote')} />
+          <Stat morph="claim" label={t('gst.claimShort')} value={showPaise(mine.claim)} tone={mine.claim ? 'done' : undefined} note={t('gst.claimNote')} />
+          <Stat morph="paid" label={t('tax.paid')} value={showPaise(mine.paid)} note={t('gst.paidNote')} />
+          <Stat morph="left" label={t(mine.credit ? 'gst.creditShort' : 'gst.toPayShort')} value={showPaise(mine.credit || mine.toPay)}
+            tone={mine.credit ? 'done' : mine.toPay ? 'owe' : undefined} note={t(mine.credit ? 'gst.creditNote' : 'gst.toPayNote')} />
+        </div>
+      </CollapsiblePageHeader>
+      {month && <h2>{showMonth(month)}</h2>}
       <TaxPaid reason="gst_paid" month={month ?? lastMonth(thisMonth)} left={month ? mine.toPay : 0} accounts={accounts} today={today} back={link(month)} />
       {rows.length === 0 ? (
         <p className="empty">{t(month ? 'gst.noneInMonth' : 'gst.none')}</p>

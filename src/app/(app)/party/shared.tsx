@@ -74,6 +74,12 @@ export function PercentBar({ percent }: { percent: number }) {
 }
 
 /** A labelled number in a tile. `tone` colours the number: what we still owe, or what is settled. */
+/** A figure kept in sight in a folding page header's bar; `to` is the key a summary Stat's `morph` moves onto. */
+export function BarFigure({ label, value, tone, to, size }: { label?: string; value: string; tone?: 'owe' | 'done'; to?: string; size?: 'minor' | 'wide' }) {
+  // minor: left out on a phone; wide: kept only where the bar has a laptop's room.
+  return <span className={size ? `cph-figure ${size}` : 'cph-figure'}>{label && <><span className="cph-figure-label">{label}</span> </>}<b className={tone} data-cph-to={to}>{value}</b></span>;
+}
+
 /** `morph`: in a folding page header, its figure moves into the bar's figure marked `data-cph-to` with the same key. */
 export function Stat({ label, value, note, tone, morph }: { label: string; value: string; note?: string; tone?: 'owe' | 'due' | 'done'; morph?: string }) {
   return (

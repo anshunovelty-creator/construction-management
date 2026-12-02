@@ -11,6 +11,8 @@ import { firmsDue, loadDues } from '../between/data';
 import { OurFirms } from '../between/our-firms';
 import { showDate } from '../entries/data';
 import { loadFirmClients, MoneyCell, PercentBar, Stat, StatusPill } from '../party/shared';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { BarFigure } from '@/app/(app)/party/shared';
 
 /** Every client who owes the working firm, one line each: the client side of the party list. */
 export default async function ClientIndexPage() {
@@ -35,22 +37,25 @@ export default async function ClientIndexPage() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>{t('client.indexTitle', { firm: firm.name })}</h1>
-          <p className="lede">{t('client.indexLede')}</p>
-        </div>
-      </div>
+      <CollapsiblePageHeader title={t('client.indexTitle', { firm: firm.name })} short={t('nav.clients')}
+        bar={clients.length > 0 && <>
+          <BarFigure size="wide" label={t('client.total')} value={showPaise(sum.total)} to="total" />
+          <BarFigure size="minor" label={t('client.received')} value={showPaise(sum.paid)} tone="done" to="paid" />
+          <BarFigure label={t('client.balance')} value={showPaise(sum.toPay + fromFirms)} tone="done" to="balance" />
+          {sum.extra > 0 && <BarFigure size="wide" label={t('client.statuses.extra')} value={showPaise(sum.extra)} tone="owe" to="extra" />}
+        </>}>
+      <p className="lede">{t('client.indexLede')}</p>
+      {clients.length > 0 && <div className="stats">
+        <Stat morph="total" label={t('client.total')} value={showPaise(sum.total)} note={t('client.clientCount', { count: clients.length })} />
+        <Stat morph="paid" label={t('client.received')} value={showPaise(sum.paid)} note={t('party.percentNote', { percent: sum.percentPaid })} tone="done" />
+        <Stat morph="balance" label={t('client.balance')} value={showPaise(sum.toPay + fromFirms)} note={fromFirms > 0 ? t('client.balanceNoteFirms', { amount: showPaise(fromFirms) }) : t('client.balanceNote')} tone="due" />
+        {sum.extra > 0 && <Stat morph="extra" label={t('client.statuses.extra')} value={showPaise(sum.extra)} note={t('client.extraNote')} tone="owe" />}
+      </div>}
 
+      </CollapsiblePageHeader>
       {clients.length === 0 && <p className="card empty">{t('client.empty')}</p>}
       {clients.length + quiet.length > 0 && (
         <>
-          {clients.length > 0 && <div className="stats">
-            <Stat label={t('client.total')} value={showPaise(sum.total)} note={t('client.clientCount', { count: clients.length })} />
-            <Stat label={t('client.received')} value={showPaise(sum.paid)} note={t('party.percentNote', { percent: sum.percentPaid })} tone="done" />
-            <Stat label={t('client.balance')} value={showPaise(sum.toPay + fromFirms)} note={fromFirms > 0 ? t('client.balanceNoteFirms', { amount: showPaise(fromFirms) }) : t('client.balanceNote')} tone="due" />
-            {sum.extra > 0 && <Stat label={t('client.statuses.extra')} value={showPaise(sum.extra)} note={t('client.extraNote')} tone="owe" />}
-          </div>}
 
           <div className="toolbar">
             <RowFilter table="clients" label={t('client.search')} placeholder={t('client.searchHint')} none={t('client.searchNone')} />

@@ -11,7 +11,9 @@ import { loadAccounts } from '../bankbook/data';
 import { postMoney } from '../entries/actions';
 import { showDate, todayInIndia } from '../entries/data';
 import { showMonth } from '../labour/data';
-import { MoneyCell, Stat } from '../party/shared';
+import { MoneyCell } from '../party/shared';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { BarFigure } from '@/app/(app)/party/shared';
 
 interface Row {
   entry_id: string; serial: string; entry_type: string; entry_date: string; reference: string; narration: string;
@@ -59,36 +61,32 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <h1>{t('charges.title')}</h1>
-      <p className="lede">{t('charges.lede')}</p>
-      <div className="quick-add no-print"><div className="quick-buttons">
-        <MoneyPopup mode="out" preset={{ reason: 'bank_charges' }} button={t('charges.add')} firm={firm} account="" owner={profile.role === 'owner'}
-          today={today} save={postMoney} accounts={accounts.filter((a) => a.is_active)} people={[]} />
-      </div></div>
-
-      <div className="stats">
-        <Stat label={account ? t('charges.totalFrom', { account: account.name }) : t('charges.total')} value={showPaise(total)} tone="owe" />
-      </div>
-
-      <div className="card report-bar salary-bar no-print">
-        <nav className="filters" aria-label={t('charges.account')}>
-          {chip(link(undefined, month), !account, t('personal.allAccounts'))}
-          {accounts.filter((a) => a.is_active || takenBy(a.id) > 0).map((a) =>
-            chip(link(a.id, month), account?.id === a.id, `${a.name} · ${showPaise(takenBy(a.id))}`))}
-        </nav>
-      </div>
-      <div className="card report-bar salary-bar no-print">
-        <nav className="filters" aria-label={t('salary.month')}>
-          {chip(link(account?.id, undefined), !month, t('gst.all'))}
-          {chip(link(account?.id, thisMonth), month === thisMonth, t('salary.thisMonth'))}
-          {chip(link(account?.id, lastMonth(thisMonth)), month === lastMonth(thisMonth), t('salary.lastMonth'))}
-        </nav>
-        <AutoForm action="/charges" className="date-filter">
-          {account && <input type="hidden" name="account" value={account.id} />}
-          <label className="muted" htmlFor="charges-month">{t('salary.month')}</label>
-          <input key={month} id="charges-month" type="month" name="month" defaultValue={month ?? ''} max={thisMonth} required />
-        </AutoForm>
-      </div>
+      <CollapsiblePageHeader title={t('charges.title')} subtitle={t('charges.lede')} bar={<>
+        <span className="cph-context"><b>{month ? showMonth(month) : t('gst.all')}</b></span>
+        <BarFigure label={account ? t('charges.totalFrom', { account: account.name }) : t('charges.total')} value={showPaise(total)} tone="owe" />
+        <div className="quick-buttons no-print">
+          <MoneyPopup mode="out" preset={{ reason: 'bank_charges' }} button={t('charges.add')} firm={firm} account="" owner={profile.role === 'owner'}
+            today={today} save={postMoney} accounts={accounts.filter((a) => a.is_active)} people={[]} />
+        </div>
+      </>}>
+        <div className="card report-bar salary-bar no-print">
+          <nav className="filters" aria-label={t('charges.account')}>
+            {chip(link(undefined, month), !account, t('personal.allAccounts'))}
+            {accounts.filter((a) => a.is_active || takenBy(a.id) > 0).map((a) =>
+              chip(link(a.id, month), account?.id === a.id, `${a.name} · ${showPaise(takenBy(a.id))}`))}
+          </nav>
+          <nav className="filters" aria-label={t('salary.month')}>
+            {chip(link(account?.id, undefined), !month, t('gst.all'))}
+            {chip(link(account?.id, thisMonth), month === thisMonth, t('salary.thisMonth'))}
+            {chip(link(account?.id, lastMonth(thisMonth)), month === lastMonth(thisMonth), t('salary.lastMonth'))}
+          </nav>
+          <AutoForm action="/charges" className="date-filter">
+            {account && <input type="hidden" name="account" value={account.id} />}
+            <label className="muted" htmlFor="charges-month">{t('salary.month')}</label>
+            <input key={month} id="charges-month" type="month" name="month" defaultValue={month ?? ''} max={thisMonth} required />
+          </AutoForm>
+        </div>
+      </CollapsiblePageHeader>
       {month && <h2>{showMonth(month)}</h2>}
 
       <div className="card table-wrap flush">

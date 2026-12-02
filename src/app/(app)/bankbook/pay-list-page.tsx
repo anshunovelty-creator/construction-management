@@ -14,6 +14,8 @@ import { labourFirm } from '../pay/data';
 import { Stat } from '../party/shared';
 import { loadAccounts, loadOtherDues, loadPayList, loadUnpaid } from './data';
 import { loadLenders, pickable } from '../borrowed/data';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { BarFigure } from '@/app/(app)/party/shared';
 
 interface Also { name: string; note?: string; amount: number; href: string }
 
@@ -63,28 +65,29 @@ export async function PayListPage({ side, account: asked }: { side: 'party' | 'c
 
   return (
     <>
-      <Link href={account ? `/bankbook/${account.id}` : '/bankbook'} className="back"><Icon name="chevronLeft" size={16} /> {account?.name ?? t('nav.bankbook')}</Link>
-      <h1>{t(`payList.${side}.title`, { firm: firm.name })}</h1>
-      <p className="lede">{t(`payList.${side}.lede`)}</p>
+      <CollapsiblePageHeader back={{ href: account ? `/bankbook/${account.id}` : '/bankbook', label: account?.name ?? t('nav.bankbook') }} title={t(`payList.${side}.title`, { firm: firm.name })}
+        bar={<BarFigure label={t(`${side}.balance`)} value={showPaise(due)} tone={pay ? 'owe' : 'done'} to="due" />}>
+        <p className="lede">{t(`payList.${side}.lede`)}</p>
 
-      {accounts.length === 0 ? (
-        <p className="banner bad">{t('party.needAccount')} <Link href="/masters/money-accounts" className="underline">{t('party.goSetup')}</Link></p>
-      ) : (
-        <nav className="filters" aria-label={t(pay ? 'party.paidFrom' : 'client.receivedIn')}>
-          <span className="muted">{t(pay ? 'party.paidFrom' : 'client.receivedIn')}</span>
-          {accounts.map((a) => (
-            <Link key={a.id} href={`${path}?account=${a.id}`} replace className={`chip${a.id === account?.id ? ' on' : ''}`} aria-current={a.id === account?.id ? 'true' : undefined}>
-              <Icon name={a.kind === 'bank' ? 'bank' : 'receive'} size={15} /> {a.name} · {showPaise(a.balance)}
-            </Link>
-          ))}
-        </nav>
-      )}
+        {accounts.length === 0 ? (
+          <p className="banner bad">{t('party.needAccount')} <Link href="/masters/money-accounts" className="underline">{t('party.goSetup')}</Link></p>
+        ) : (
+          <nav className="filters" aria-label={t(pay ? 'party.paidFrom' : 'client.receivedIn')}>
+            <span className="muted">{t(pay ? 'party.paidFrom' : 'client.receivedIn')}</span>
+            {accounts.map((a) => (
+              <Link key={a.id} href={`${path}?account=${a.id}`} replace className={`chip${a.id === account?.id ? ' on' : ''}`} aria-current={a.id === account?.id ? 'true' : undefined}>
+                <Icon name={a.kind === 'bank' ? 'bank' : 'receive'} size={15} /> {a.name} · {showPaise(a.balance)}
+              </Link>
+            ))}
+          </nav>
+        )}
 
-      <div className="stats">
-        <Stat label={t(`${side}.balance`)} value={showPaise(due)} tone={pay ? 'owe' : 'done'} />
-        {extra > 0 && <Stat label={t(`${side}.statuses.extra`)} value={showPaise(pay ? -extra : extra)} tone={pay ? 'done' : 'owe'} />}
-      </div>
+        <div className="stats">
+          <Stat morph="due" label={t(`${side}.balance`)} value={showPaise(due)} tone={pay ? 'owe' : 'done'} />
+          {extra > 0 && <Stat label={t(`${side}.statuses.extra`)} value={showPaise(pay ? -extra : extra)} tone={pay ? 'done' : 'owe'} />}
+        </div>
 
+      </CollapsiblePageHeader>
       <PayList key={account?.id ?? ''} side={side} firm={firm} people={people} account={account?.id} today={today}
         accounts={accounts.map((a) => ({ value: a.id, label: a.name, kind: a.kind, balance: a.balance }))}
         theirs={Object.fromEntries(both.map((f) => [f.id, choices(f.id)]))} />

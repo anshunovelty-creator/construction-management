@@ -11,6 +11,7 @@ import { postMoney } from '../entries/actions';
 import { showDate, todayInIndia } from '../entries/data';
 import { Stat } from '../party/shared';
 import { loadAccounts, type Account, type BankMatch, type MoneyRow } from './data';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 const KINDS = ['bank', 'owner_cash', 'supervisor_cash'] as const;
 const held = (accounts: Account[]) => accounts.reduce((sum, a) => sum + a.balance, 0);
@@ -46,27 +47,28 @@ export default async function BankbooksPage() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>{t('bankbook.title', { firm: working.firm.name })}</h1>
-          <p className="lede">{t('bankbook.lede')}</p>
-        </div>
-        <Link href="/bankbook/flow" className="btn ghost">{t('flow.title')} <Icon name="arrowRight" size={16} /></Link>
-      </div>
+      <CollapsiblePageHeader title={t('bankbook.title', { firm: working.firm.name })}
+        actions={<Link href="/bankbook/flow" className="btn ghost">{t('flow.title')} <Icon name="arrowRight" size={16} /></Link>}
+        bar={shown.length > 0 && <>
+          <Link href="/bankbook/receive" className="btn get no-print" data-cph-to="receive"><Icon name="receive" size={16} /> {t('payList.client.button')}</Link>
+          <Link href="/bankbook/pay" className="btn pay no-print" data-cph-to="pay"><Icon name="payOut" size={16} /> {t('payList.party.button')}</Link>
+        </>}>
+      <p className="lede">{t('bankbook.lede')}</p>
 
-      {shown.length > 0 && (
-        <div className="quick-add no-print"><div className="quick-buttons">
-          <Link href="/bankbook/receive" className="btn big get"><Icon name="receive" /> {t('payList.client.button')}</Link>
-          <Link href="/bankbook/pay" className="btn big pay"><Icon name="payOut" /> {t('payList.party.button')}</Link>
-          {(['withdraw', 'deposit', 'move'] as const).map((mode) => (
-            <MoneyPopup key={mode} mode={mode} firm={working.firm} account="" owner={profile.role === 'owner'} today={today} save={postMoney}
-              accounts={shown.filter((a) => a.is_active)} people={[]} />
-          ))}
-          {profile.role === 'owner' && <MoneyPopup mode="out" personal button={t('bankbook.buttons.personal')} firm={working.firm} account="" owner today={today} save={postMoney}
-            accounts={shown.filter((a) => a.is_active)} people={[]} />}
-          {profile.role === 'owner' && <Link href="/masters/money-accounts#add" className="btn big ghost"><Icon name="bank" /> {t('bankbook.addAccount')}</Link>}
-        </div></div>
-      )}
+        {shown.length > 0 && (
+          <div className="quick-add no-print"><div className="quick-buttons">
+            <Link href="/bankbook/receive" className="btn big get" data-cph-from="receive"><Icon name="receive" /> {t('payList.client.button')}</Link>
+            <Link href="/bankbook/pay" className="btn big pay" data-cph-from="pay"><Icon name="payOut" /> {t('payList.party.button')}</Link>
+            {(['withdraw', 'deposit', 'move'] as const).map((mode) => (
+              <MoneyPopup key={mode} mode={mode} firm={working.firm} account="" owner={profile.role === 'owner'} today={today} save={postMoney}
+                accounts={shown.filter((a) => a.is_active)} people={[]} />
+            ))}
+            {profile.role === 'owner' && <MoneyPopup mode="out" personal button={t('bankbook.buttons.personal')} firm={working.firm} account="" owner today={today} save={postMoney}
+              accounts={shown.filter((a) => a.is_active)} people={[]} />}
+            {profile.role === 'owner' && <Link href="/masters/money-accounts#add" className="btn big ghost"><Icon name="bank" /> {t('bankbook.addAccount')}</Link>}
+          </div></div>
+        )}
+      </CollapsiblePageHeader>
       {shown.length === 0 ? (
         <p className="card empty">
           {t('bankbook.empty')}{' '}

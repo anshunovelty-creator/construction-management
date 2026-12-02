@@ -12,6 +12,8 @@ import { Stat } from '../party/shared';
 import { moveAsset, removeMove } from './actions';
 import { holdings } from './held';
 import { SubmitButton } from '@/components/submit-button';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { BarFigure } from '@/app/(app)/party/shared';
 
 interface MoveRow {
   id: string;
@@ -70,14 +72,15 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <h1>{t('assets.title')}</h1>
-      <p className="lede">{t('assets.lede')}</p>
-      {error && <p role="alert" className="error form-error">{t.has(`assets.errors.${error}`) ? t(`assets.errors.${error}`) : error}</p>}
-      <div className="stats">
-        <Stat label={t('assets.value')} value={showPaise(totalValue)} note={t('assets.valueNote')} />
-        <Stat label={t('assets.kinds')} value={String(new Set(held.map((h) => h.material_id)).size)}
-          note={t('assets.atSites', { count: new Set(held.map((h) => h.site_id)).size })} />
-      </div>
+      <CollapsiblePageHeader title={t('assets.title')} bar={<BarFigure label={t('assets.value')} value={showPaise(totalValue)} to="value" />}>
+        <p className="lede">{t('assets.lede')}</p>
+        {error && <p role="alert" className="error form-error">{t.has(`assets.errors.${error}`) ? t(`assets.errors.${error}`) : error}</p>}
+        <div className="stats">
+          <Stat label={t('assets.value')} value={showPaise(totalValue)} note={t('assets.valueNote')} morph="value" />
+          <Stat label={t('assets.kinds')} value={String(new Set(held.map((h) => h.material_id)).size)}
+            note={t('assets.atSites', { count: new Set(held.map((h) => h.site_id)).size })} />
+        </div>
+      </CollapsiblePageHeader>
       <Tabs initial={tab} tabs={[
         { key: 'now', label: t('assets.tabNow'), count: held.length, panel: held.length === 0 ? (
           <p className="card empty">{t('assets.none')}</p>

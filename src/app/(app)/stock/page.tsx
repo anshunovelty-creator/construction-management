@@ -10,6 +10,7 @@ import { QTY, stockLines, stockRegister, usedNote, valueOf, type Used } from '@/
 import { createClient } from '@/lib/supabase/server';
 import { loadNames, showDate, todayInIndia } from '../entries/data';
 import { Arrivals, type ArrivalRow } from './arrivals';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 interface UseRow extends Used { id: string; remark: string; mix_name: string; rate_paise: number | string | null }
 
@@ -74,35 +75,32 @@ export default async function StockPage({ searchParams }: {
 
   return (
     <>
-      <div className="ledger-head">
-        <div>
-          <h1>{t('stock.title')}</h1>
-          <p className="muted">{site ? siteName(site) : t('stock.allSites')} · {period}</p>
-        </div>
-        <PrintButton label={t('report.print')} title={`${t('stock.title')} - ${site ? siteName(site) : t('stock.allSites')} - ${period}`} />
-      </div>
-      <p className="lede no-print">{t('stock.lede')}</p>
-      {params.error && (
-        <p role="alert" className="error form-error">
-          {t.has(`arrivals.errors.${params.error}`) ? t(`arrivals.errors.${params.error}`) : params.error}
-        </p>
-      )}
+      <CollapsiblePageHeader title={t('stock.title')}
+        actions={<PrintButton label={t('report.print')} title={`${t('stock.title')} - ${site ? siteName(site) : t('stock.allSites')} - ${period}`} />}
+        bar={<span className="cph-context"><b>{site ? siteName(site) : t('stock.allSites')} · {period}</b></span>}>
+        <p className="lede no-print">{t('stock.lede')}</p>
+        {params.error && (
+          <p role="alert" className="error form-error">
+            {t.has(`arrivals.errors.${params.error}`) ? t(`arrivals.errors.${params.error}`) : params.error}
+          </p>
+        )}
 
-      <AutoForm action="/stock" className="card report-bar no-print">
-        <label className="activity-field grow">
-          <span>{t('stock.site')}</span>
-          <SearchSelect name="site" defaultValue={site} options={siteChoices} emptyLabel={t('stock.allSites')}
-            placeholder={t('stock.allSites')} submitOnPick />
-        </label>
-        <label className="activity-field">
-          <span>{t('stock.from')}</span>
-          <input type="date" name="from" defaultValue={from} max={to} required />
-        </label>
-        <label className="activity-field">
-          <span>{t('stock.to')}</span>
-          <input type="date" name="to" defaultValue={to} max={today} required />
-        </label>
-      </AutoForm>
+        <AutoForm action="/stock" className="card report-bar no-print">
+          <label className="activity-field grow">
+            <span>{t('stock.site')}</span>
+            <SearchSelect name="site" defaultValue={site} options={siteChoices} emptyLabel={t('stock.allSites')}
+              placeholder={t('stock.allSites')} submitOnPick />
+          </label>
+          <label className="activity-field">
+            <span>{t('stock.from')}</span>
+            <input type="date" name="from" defaultValue={from} max={to} required />
+          </label>
+          <label className="activity-field">
+            <span>{t('stock.to')}</span>
+            <input type="date" name="to" defaultValue={to} max={today} required />
+          </label>
+        </AutoForm>
+      </CollapsiblePageHeader>
 
       <dl className="bill-totals">
         <div><dt>{t('stock.usedValue')}</dt><dd>{showPaise(usedValue)}</dd></div>

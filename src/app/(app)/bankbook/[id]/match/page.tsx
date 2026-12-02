@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { Icon } from '@/components/icons';
 import { MatchForm } from '@/components/match-form';
 import { requireProfile } from '@/lib/auth';
 import { groupRupees, showPaise } from '@/lib/money';
@@ -10,6 +9,7 @@ import { loadNames, showDate, todayInIndia } from '../../../entries/data';
 import { MoneyCell } from '../../../party/shared';
 import { allMoneyRows, lineName, loadAccounts, type BankMatch } from '../../data';
 import { saveMatch } from './actions';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 
 /** How far back lines the bank already has are still shown, to be unticked. */
 const RECENT = 62;
@@ -38,9 +38,9 @@ export default async function MatchPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <Link href={`/bankbook/${id}`} className="back"><Icon name="chevronLeft" size={16} /> {account.name}</Link>
-      <h1>{t('match.title', { name: account.name })}</h1>
-      <p className="lede">{t('match.lede')}</p>
+      <CollapsiblePageHeader back={{ href: `/bankbook/${id}`, label: account.name }} title={t('match.title', { name: account.name })}>
+        <p className="lede">{t('match.lede')}</p>
+      </CollapsiblePageHeader>
       <MatchForm key={`${date}${rows.length}`} today={today} date={date} since={since} opening={opening}
         balance={said ? groupRupees(String(Math.abs(Number(said.balance_paise)) / 100)) : ''} overdrawn={said ? Number(said.balance_paise) < 0 : false}
         lines={rows.filter((r) => !old(r)).map((r) => ({
