@@ -5,6 +5,10 @@ import { Icon } from '@/components/icons';
 import { RupeesInput } from '@/components/form';
 import { PayPeople } from '@/components/pay-people';
 import { PrintButton } from '@/components/print-button';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { LedgerShare } from '@/components/ledger-share';
+import { personPdf } from '@/components/ledger-pdf/person';
+import { salaryStatement } from '@/lib/ledger/person-statement';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
@@ -53,14 +57,38 @@ export default async function SalarySlipPage({
   const query = periodQuery(period);
   const pfMonth = period.from.slice(0, 7);
   const cut = pfCut(person.kind, person.person.pf, pfMonth);
+  // The period's statement for the shared PDF, closing on the slip's own figure.
+  const firmName = working?.firm.name ?? null;
+  const pdf = personPdf(salaryStatement({ ...person.person, money: person.money }, period.from, period.to), {
+    t, firm: firmName, name: person.name, from: period.from, to: period.to, today, salary: true,
+    details: [
+      t(`options.worker_kind.${person.kind}`),
+      // A worker's rate is the daily report's price, not their pay: never on anything they are given.
+      staff && person.rate_paise !== null ? `${showPaise(Number(person.rate_paise))} ${t(`report.labour.per.${person.kind}`)}` : '',
+      person.phone ?? '',
+    ].filter(Boolean),
+  });
 
   return (
     <>
-      <div className="page-head no-print">
-        <Link href={`${TAB_PATH[person.is_operator ? 'operator' : person.kind]}?${query}`} className="back"><Icon name="chevronLeft" size={16} /> {t('salary.title')}</Link>
-        <Link href={`/salary/${id}/opening`} className="btn ghost">{t(person.opening ? 'labour.opening.change' : 'labour.opening.button')}</Link>
-      </div>
-      <PeriodBar path={`/salary/${id}`} period={period} today={today} t={t} monthOnly={!staff} />
+      <CollapsiblePageHeader className="no-print"
+        back={{ href: `${TAB_PATH[person.is_operator ? 'operator' : person.kind]}?${query}`, label: t('salary.title') }}
+        title={person.name}
+        subtitle={<>
+          {t(`options.worker_kind.${person.kind}`)}
+          {/* A worker's rate is the daily report's price, not their pay: never shown with their salary. */}
+          {staff && person.rate_paise !== null && ` · ${showPaise(Number(person.rate_paise))} ${t(`report.labour.per.${person.kind}`)}`}
+          {person.phone && ` · ${person.phone}`}
+        </>}
+        actions={<Link href={`/salary/${id}/opening`} className="btn ghost">{t(person.opening ? 'labour.opening.change' : 'labour.opening.button')}</Link>}
+        bar={<>
+          <span className="cph-context"><span className="cph-figure-label">{t('salary.periodLabel')}</span> <b>{showDate(period.from)} – {showDate(period.to)}</b></span>
+          <span className="cph-figure"><span className="cph-figure-label">{t(ledgerLeft < 0 ? 'party.statuses.extra' : 'party.balance')}</span> <b className={ledgerLeft > 0 ? 'owe' : 'done'}>{showPaise(ledgerLeft)}</b></span>
+          {working && (working.firm.runs_labour || !person.is_operator) && <a href="#money" className="btn">{t('quick.pay')}</a>}
+        </>}
+      >
+        <PeriodBar path={`/salary/${id}`} period={period} today={today} t={t} monthOnly={!staff} />
+      </CollapsiblePageHeader>
       {asked.error && <p className="banner bad">{t(`labour.errors.${asked.error}`)}</p>}
 
       <h2 id="money">{t('salary.moneyTitle', { name: person.name })}</h2>
@@ -126,7 +154,7 @@ export default async function SalarySlipPage({
         <header className="slip-head">
           <div>
             <p className="muted">{t('salary.slip')}</p>
-            <h1>{person.name}</h1>
+            <h2 className="slip-name">{person.name}</h2>
             <p className="muted">
               {t(`options.worker_kind.${person.kind}`)}
               {/* A worker's rate is the daily report's price, not their pay: never on their slip. */}
@@ -138,6 +166,7 @@ export default async function SalarySlipPage({
             <p className="muted">{t('salary.periodLabel')}</p>
             <p><strong>{showDate(period.from)} – {showDate(period.to)}</strong></p>
             <PrintButton label={t('salary.print')} />
+            <LedgerShare data={pdf} fileName={`${t('pdf.ledgerOf', { name: person.name })} ${period.from} to ${period.to}`} />
           </div>
         </header>
 

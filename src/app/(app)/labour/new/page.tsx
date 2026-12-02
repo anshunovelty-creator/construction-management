@@ -21,7 +21,7 @@ export default async function NewLabourWorkerPage({ searchParams }: { searchPara
   return (
     <>
       {family
-        ? <Link href={`/labour/family/${head}`} className="back"><Icon name="chevronLeft" size={16} /> {t('labour.familyOf', { name: family.name })}</Link>
+        ? <Link href={`/labour/family/${head}/members`} className="back"><Icon name="chevronLeft" size={16} /> {t('labour.familyOf', { name: family.name })}</Link>
         : <Link href="/labour" className="back"><Icon name="chevronLeft" size={16} /> {t('labour.tabs.workers')}</Link>}
       <h1>{family ? t('labour.addMember', { name: family.name }) : t('labour.addWorker')}</h1>
       {!family && <p className="lede">{t('labour.newWorkerLede')}</p>}

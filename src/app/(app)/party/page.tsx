@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { EntrySheet } from '@/components/entry-sheet';
@@ -109,48 +110,57 @@ export default async function PartyPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <Link href="/" className="back"><Icon name="chevronLeft" size={16} /> {t('party.home')}</Link>
-      <div className="party-head">
-        <h1>{party.name}</h1>
-        <p className="muted">{t('party.gst', { number: party.gst_number || t('party.noGst') })}</p>
-        {/* With no entries there is nothing to be settled, so no "fully paid" either. */}
-        {rows.length > 0 && <StatusPill status={f.status} t={t} />}
-        <Link href={`/ledger?of=party:${party.id}`} className="btn ghost small">{t('nav.ledger')}</Link>
-        {profile.role === 'owner' && <Link href={`/party/opening?id=${party.id}`} className="btn ghost small">{t('partyOpening.button')}</Link>}
-      </div>
-      <p className="lede">
-        {opening
-          ? t('party.openingAsOf', { firm: firm.name, date: showDate(opening.entry_date) })
-          : t('party.noOpening', { firm: firm.name })}
-      </p>
+      <CollapsiblePageHeader
+        back={{ href: '/', label: t('party.home') }}
+        title={party.name}
+        subtitle={<>
+          {t('party.gst', { number: party.gst_number || t('party.noGst') })}
+          {/* With no entries there is nothing to be settled, so no status either. */}
+          {rows.length > 0 && <> <StatusPill status={f.status} t={t} /></>}
+        </>}
+        actions={<>
+          <Link href={`/ledger?of=party:${party.id}`} className="btn ghost small">{t('nav.ledger')}</Link>
+          {profile.role === 'owner' && <Link href={`/party/opening?id=${party.id}`} className="btn ghost small">{t('partyOpening.button')}</Link>}
+        </>}
+        bar={<>
+          <span className="cph-figure"><span className="cph-figure-label">{t(f.balance < 0 ? 'party.statuses.extra' : 'party.balance')}</span> <b className={f.balance > 0 ? 'owe' : 'done'} data-cph-to="balance">{showPaise(f.balance)}</b></span>
+          <QuickAdd
+            name={party.name}
+            bill={
+              <BillSheet side="vendor" action={postPartyEntry.bind(null, 'vendor-bill', firm.id, party.id)} party={party.name}
+                partyNote={party.gst_number ? t('vendorBill.gstin', { gstin: party.gst_number }) : undefined} firm={firm.name}
+                choices={choices} today={todayInIndia()}
+                defaults={{ site_id: lastBill?.site_id ?? '' }} />
+            }
+            pay={
+              <ReceiveMoney side="party" name={party.name} firm={firm.name} total={f.total} received={f.paid} balance={f.balance}
+                lastBill={lastBill?.amount} accounts={choices.moneyAccounts ?? []} lastAccount={lastFrom} today={todayInIndia()}
+                save={postPartyRows.bind(null, 'pay-vendor', firm.id, party.id)} />
+            }
+          />
+        </>}
+      >
+        <p className="lede">
+          {opening
+            ? t('party.openingAsOf', { firm: firm.name, date: showDate(opening.entry_date) })
+            : t('party.noOpening', { firm: firm.name })}
+        </p>
 
-      {/* The workbook's summary block; new bills are counted inside the total outstanding. */}
-      <div className="calc three" aria-label={t('party.summary')}>
-        <Stat label={t('party.total')} value={showPaise(f.total)}
-          note={t('party.includesOpening', { amount: showPaise(f.opening) })} />
-        <span className="op" aria-hidden="true">−</span>
-        <Stat label={t('party.paid')} value={showPaise(f.paid)} tone="done"
-          note={f.lastPayment ? t('party.lastOn', { date: showDate(f.lastPayment) }) : t('party.nothingPaid')} />
-        <span className="op" aria-hidden="true">=</span>
-        {f.balance < 0
-          ? <Stat label={t('party.statuses.extra')} value={showPaise(f.balance)} tone="done" note={t('party.extraNote')} />
-          : <Stat label={t('party.balance')} value={showPaise(f.balance)} tone={f.balance > 0 ? 'owe' : 'done'} note={t(f.balance > 0 ? 'party.balanceNote' : 'party.nothingLeft')} />}
-      </div>
+        {/* The workbook's summary block; new bills are counted inside the total outstanding. */}
 
-      <QuickAdd
-        name={party.name}
-        bill={
-          <BillSheet side="vendor" action={postPartyEntry.bind(null, 'vendor-bill', firm.id, party.id)} party={party.name}
-            partyNote={party.gst_number ? t('vendorBill.gstin', { gstin: party.gst_number }) : undefined} firm={firm.name}
-            choices={choices} today={todayInIndia()}
-            defaults={{ site_id: lastBill?.site_id ?? '' }} />
-        }
-        pay={
-          <ReceiveMoney side="party" name={party.name} firm={firm.name} total={f.total} received={f.paid} balance={f.balance}
-            lastBill={lastBill?.amount} accounts={choices.moneyAccounts ?? []} lastAccount={lastFrom} today={todayInIndia()}
-            save={postPartyRows.bind(null, 'pay-vendor', firm.id, party.id)} />
-        }
-      />
+        <div className="calc three" aria-label={t('party.summary')}>
+          <Stat label={t('party.total')} value={showPaise(f.total)}
+            note={t('party.includesOpening', { amount: showPaise(f.opening) })} />
+          <span className="op" aria-hidden="true">−</span>
+          <Stat label={t('party.paid')} value={showPaise(f.paid)} tone="done"
+            note={f.lastPayment ? t('party.lastOn', { date: showDate(f.lastPayment) }) : t('party.nothingPaid')} />
+          <span className="op" aria-hidden="true">=</span>
+          {f.balance < 0
+            ? <Stat label={t('party.statuses.extra')} value={showPaise(f.balance)} tone="done" note={t('party.extraNote')} morph="balance" />
+            : <Stat label={t('party.balance')} value={showPaise(f.balance)} tone={f.balance > 0 ? 'owe' : 'done'} note={t(f.balance > 0 ? 'party.balanceNote' : 'party.nothingLeft')} morph="balance" />}
+        </div>
+      </CollapsiblePageHeader>
+
 
       <Tabs initial={tab} tabs={[
         { key: 'bills', label: t('party.billsTitle'), count: billRows.length, panel: (

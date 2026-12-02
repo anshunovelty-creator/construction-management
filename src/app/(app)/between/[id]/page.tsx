@@ -5,6 +5,7 @@ import { AutoForm } from '@/components/auto-form';
 import { FirmPopup } from '@/components/firm-popup';
 import { Icon } from '@/components/icons';
 import { ListLink } from '@/components/list-link';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { PrintButton } from '@/components/print-button';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { getEntryForm } from '@/lib/masters/registry';
@@ -65,38 +66,41 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <Link href="/" className="back no-print"><Icon name="chevronLeft" size={16} /> {t('nav.parties')}</Link>
-      <div className="ledger-head">
-        <div>
-          <p className="muted ledger-firm">{firm.name}</p>
-          <h1>{t('between.pairTitle', { firm: them.name })}</h1>
-          <p className="muted">{showMonth(month)}</p>
+      <CollapsiblePageHeader
+        back={{ href: '/', label: t('nav.parties') }}
+        title={t('between.pairTitle', { firm: them.name })}
+        short={them.name}
+        subtitle={firm.name}
+        actions={<PrintButton label={t('ledger.print')} />}
+        bar={<>
+          <span className="cph-context"><b>{showMonth(month)}</b></span>
+          <span className="cph-figure"><b className={now < 0 ? 'owe' : undefined}>{words(now)}</b></span>
+        </>}
+      >
+        <p className={`banner${now < 0 ? ' bad' : ''}`}><span><strong>{t('between.nowTitle')}</strong> {words(now)}</span></p>
+
+        {both ? (
+          <div className="quick-add no-print"><div className="quick-buttons">
+            <FirmPopup us={{ id: firm.id, name: firm.name, accounts: of(firm.id), parties: people!.out }}
+              them={{ id, name: them.name, accounts: of(id), parties: theirs!.out }}
+              sites={choices.sites ?? []} gstRates={choices.gstRates ?? []} tdsRates={choices.tdsRates ?? []}
+              machines={(machines ?? []).map((m) => m.name as string)} rentTo={rentTo} today={today} save={postBetween.bind(null, firm.id, id)} />
+            {profile.role === 'owner' && <Link href={`/between/${id}/opening`} className="btn big ghost">{t('bankbook.buttons.opening')}</Link>}
+            {rentTo && <Link href="/labour/supplied" className="btn big ghost">{t('between.labourSupplied')}</Link>}
+          </div></div>
+        ) : <p className="hint no-print">{t('between.needBoth', { firm: them.name })}</p>}
+
+        <div className="card report-bar salary-bar no-print">
+          <nav className="filters" aria-label={t('salary.month')}>
+            {monthChip(thisMonth, t('salary.thisMonth'))}
+            {monthChip(lastMonth(thisMonth), t('salary.lastMonth'))}
+          </nav>
+          <AutoForm action={`/between/${id}`} className="date-filter">
+            <label className="muted" htmlFor="between-month">{t('salary.month')}</label>
+            <input key={month} id="between-month" type="month" name="month" defaultValue={month} max={thisMonth} required />
+          </AutoForm>
         </div>
-        <PrintButton label={t('ledger.print')} />
-      </div>
-      <p className={`banner${now < 0 ? ' bad' : ''}`}><span><strong>{t('between.nowTitle')}</strong> {words(now)}</span></p>
-
-      {both ? (
-        <div className="quick-add no-print"><div className="quick-buttons">
-          <FirmPopup us={{ id: firm.id, name: firm.name, accounts: of(firm.id), parties: people!.out }}
-            them={{ id, name: them.name, accounts: of(id), parties: theirs!.out }}
-            sites={choices.sites ?? []} gstRates={choices.gstRates ?? []} tdsRates={choices.tdsRates ?? []}
-            machines={(machines ?? []).map((m) => m.name as string)} rentTo={rentTo} today={today} save={postBetween.bind(null, firm.id, id)} />
-          {profile.role === 'owner' && <Link href={`/between/${id}/opening`} className="btn big ghost">{t('bankbook.buttons.opening')}</Link>}
-          {rentTo && <Link href="/labour/supplied" className="btn big ghost">{t('between.labourSupplied')}</Link>}
-        </div></div>
-      ) : <p className="hint no-print">{t('between.needBoth', { firm: them.name })}</p>}
-
-      <div className="card report-bar salary-bar no-print">
-        <nav className="filters" aria-label={t('salary.month')}>
-          {monthChip(thisMonth, t('salary.thisMonth'))}
-          {monthChip(lastMonth(thisMonth), t('salary.lastMonth'))}
-        </nav>
-        <AutoForm action={`/between/${id}`} className="date-filter">
-          <label className="muted" htmlFor="between-month">{t('salary.month')}</label>
-          <input key={month} id="between-month" type="month" name="month" defaultValue={month} max={thisMonth} required />
-        </AutoForm>
-      </div>
+      </CollapsiblePageHeader>
 
       <div className="card table-wrap flush">
         <table className="ledger statement">

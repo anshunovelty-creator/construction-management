@@ -5,6 +5,7 @@ import { AutoForm } from '@/components/auto-form';
 import { Icon } from '@/components/icons';
 import { ListLink } from '@/components/list-link';
 import { MoneyPopup } from '@/components/money-popup';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { PrintButton } from '@/components/print-button';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
@@ -66,50 +67,55 @@ export default async function BankbookPage({ params, searchParams }: {
 
   return (
     <>
-      <Link href="/bankbook" className="back no-print"><Icon name="chevronLeft" size={16} /> {t('nav.bankbook')}</Link>
-      <div className="ledger-head">
-        <div>
-          <p className="muted ledger-firm">{firmName ?? t('bankbook.noFirm')}</p>
-          <h1>{account.name}</h1>
-          <p className="muted">{t(`options.money_account_kind.${account.kind}`)} · {showMonth(month)}</p>
-        </div>
-        <PrintButton label={t('ledger.print')} />
-      </div>
+      <CollapsiblePageHeader
+        back={{ href: '/bankbook', label: t('nav.bankbook') }}
+        title={account.name}
+        subtitle={`${firmName ?? t('bankbook.noFirm')} · ${t(`options.money_account_kind.${account.kind}`)}`}
+        actions={<PrintButton label={t('ledger.print')} />}
+        bar={<>
+          <span className="cph-context"><b>{showMonth(month)}</b></span>
+          <span className="cph-figure"><span className="cph-figure-label">{t('bankbook.now')}</span> <b className={account.balance < 0 ? 'owe' : undefined}>{showPaise(account.balance)}</b></span>
+          {here && <>
+            <Link href={`/bankbook/receive?account=${id}`} className="btn get no-print"><Icon name="receive" size={16} /> {t('payList.client.button')}</Link>
+            <Link href={`/bankbook/pay?account=${id}`} className="btn pay no-print"><Icon name="payOut" size={16} /> {t('payList.party.button')}</Link>
+          </>}
+        </>}
+      >
+        <p className={`banner${account.balance < 0 ? ' bad' : ''}`}>
+          <span><strong>{t('bankbook.now')}</strong> {showPaise(account.balance)}{account.balance < 0 && <> · {t(account.kind === 'bank' ? 'bankbook.overdrawn' : 'bankbook.belowZero')}</>}</span>
+        </p>
+        {!agrees && <p className="banner bad" role="alert">{t('bankbook.mismatch')}</p>}
 
-      <p className={`banner${account.balance < 0 ? ' bad' : ''}`}>
-        <span><strong>{t('bankbook.now')}</strong> {showPaise(account.balance)}{account.balance < 0 && <> · {t(account.kind === 'bank' ? 'bankbook.overdrawn' : 'bankbook.belowZero')}</>}</span>
-      </p>
-      {!agrees && <p className="banner bad" role="alert">{t('bankbook.mismatch')}</p>}
-
-      {bank && <p className="hint">{matched ? t(Number(matched.balance_paise) === Number(matched.expected_paise) ? 'match.upTo' : 'match.off', { date: showDate(matched.statement_date) }) : t('match.never')}</p>}
-      {here ? (
-        <div className="quick-add no-print">
-          <div className="quick-buttons">
-            <Link href={`/bankbook/receive?account=${id}`} className="btn big get"><Icon name="receive" /> {t('payList.client.button')}</Link>
-            <Link href={`/bankbook/pay?account=${id}`} className="btn big pay"><Icon name="payOut" /> {t('payList.party.button')}</Link>
-            {(bank ? ['withdraw', 'deposit', 'move'] as const : ['withdraw', 'deposit'] as const).map((mode) => (
-              <MoneyPopup key={mode} mode={mode} firm={working!.firm} account={id} owner={profile.role === 'owner'} today={today} save={postMoney}
-                accounts={accounts.filter((a) => a.firm_id === account.firm_id && a.is_active)} people={[]} />
-            ))}
-            {profile.role === 'owner' && <MoneyPopup mode="out" personal button={t('bankbook.buttons.personal')} firm={working!.firm} account={id} owner today={today} save={postMoney}
-              accounts={accounts.filter((a) => a.firm_id === account.firm_id && a.is_active)} people={[]} />}
-            {bank && <Link href={`/bankbook/${id}/match`} className="btn big ghost">{t('match.button')}</Link>}
-            {!bank && <Link href={`/bankbook/${id}/count`} className="btn big ghost">{t('count.button')}</Link>}
-            {profile.role === 'owner' && <Link href={`/bankbook/${id}/opening`} className="btn big ghost">{t('bankbook.buttons.opening')}</Link>}
+        {bank && <p className="hint">{matched ? t(Number(matched.balance_paise) === Number(matched.expected_paise) ? 'match.upTo' : 'match.off', { date: showDate(matched.statement_date) }) : t('match.never')}</p>}
+        {here ? (
+          <div className="quick-add no-print">
+            <div className="quick-buttons">
+              <Link href={`/bankbook/receive?account=${id}`} className="btn big get"><Icon name="receive" /> {t('payList.client.button')}</Link>
+              <Link href={`/bankbook/pay?account=${id}`} className="btn big pay"><Icon name="payOut" /> {t('payList.party.button')}</Link>
+              {(bank ? ['withdraw', 'deposit', 'move'] as const : ['withdraw', 'deposit'] as const).map((mode) => (
+                <MoneyPopup key={mode} mode={mode} firm={working!.firm} account={id} owner={profile.role === 'owner'} today={today} save={postMoney}
+                  accounts={accounts.filter((a) => a.firm_id === account.firm_id && a.is_active)} people={[]} />
+              ))}
+              {profile.role === 'owner' && <MoneyPopup mode="out" personal button={t('bankbook.buttons.personal')} firm={working!.firm} account={id} owner today={today} save={postMoney}
+                accounts={accounts.filter((a) => a.firm_id === account.firm_id && a.is_active)} people={[]} />}
+              {bank && <Link href={`/bankbook/${id}/match`} className="btn big ghost">{t('match.button')}</Link>}
+              {!bank && <Link href={`/bankbook/${id}/count`} className="btn big ghost">{t('count.button')}</Link>}
+              {profile.role === 'owner' && <Link href={`/bankbook/${id}/opening`} className="btn big ghost">{t('bankbook.buttons.opening')}</Link>}
+            </div>
           </div>
-        </div>
-      ) : account.firm_id && account.is_active && <p className="hint no-print">{t('bankbook.switchFirm', { firm: firmName ?? '' })}</p>}
+        ) : account.firm_id && account.is_active && <p className="hint no-print">{t('bankbook.switchFirm', { firm: firmName ?? '' })}</p>}
 
-      <div className="card report-bar salary-bar no-print">
-        <nav className="filters" aria-label={t('salary.month')}>
-          {monthChip(thisMonth, t('salary.thisMonth'))}
-          {monthChip(lastMonth(thisMonth), t('salary.lastMonth'))}
-        </nav>
-        <AutoForm action={`/bankbook/${id}`} className="date-filter">
-          <label className="muted" htmlFor="bankbook-month">{t('salary.month')}</label>
-          <input key={month} id="bankbook-month" type="month" name="month" defaultValue={month} max={thisMonth} required />
-        </AutoForm>
-      </div>
+        <div className="card report-bar salary-bar no-print">
+          <nav className="filters" aria-label={t('salary.month')}>
+            {monthChip(thisMonth, t('salary.thisMonth'))}
+            {monthChip(lastMonth(thisMonth), t('salary.lastMonth'))}
+          </nav>
+          <AutoForm action={`/bankbook/${id}`} className="date-filter">
+            <label className="muted" htmlFor="bankbook-month">{t('salary.month')}</label>
+            <input key={month} id="bankbook-month" type="month" name="month" defaultValue={month} max={thisMonth} required />
+          </AutoForm>
+        </div>
+      </CollapsiblePageHeader>
 
       <div className="card table-wrap flush">
         <table className="ledger statement">

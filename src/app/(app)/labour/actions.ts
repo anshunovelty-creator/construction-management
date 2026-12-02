@@ -91,7 +91,8 @@ export async function saveWorker(id: string | null, data: FormData): Promise<voi
     if (error) fail('not_saved');
   }
   revalidatePath('/labour', 'layout');
-  redirect(`/labour/family/${headId}`);
+  // A member added from Manage members goes back there.
+  redirect(`/labour/family/${headId}${!id && head && head !== 'new' ? '/members' : ''}`);
 }
 
 /**
@@ -107,7 +108,16 @@ export async function deleteWorker(id: string, data: FormData): Promise<void> {
   if (refused) fail(refused.error === 'has_months' ? 'delete_has_months' : 'not_deleted');
   revalidatePath('/labour', 'layout');
   const head = worker!.head_id as string;
-  redirect(head !== id ? `/labour/family/${head}` : '/labour');
+  redirect(head !== id ? `/labour/family/${head}/members` : '/labour');
+}
+
+/** Takes a member out of a family: they head a family of their own again, and their months go with them. */
+export async function leaveFamily(headId: string, memberId: string): Promise<void> {
+  await requireProfile('owner', 'office', 'labour');
+  const { data } = await (await createClient()).from('labour_workers').update({ head_id: memberId })
+    .eq('id', memberId).eq('head_id', headId).neq('id', headId).select('id');
+  revalidatePath('/labour', 'layout');
+  redirect(`/labour/family/${headId}/members${data?.length ? '' : '?error=not_saved'}`);
 }
 
 export type MonthState = { error?: string; name?: string; saved?: number };

@@ -8,7 +8,7 @@ import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { payPerDay, pfCut, pfRate, salaryPeriod, salaryRow, type PersonKind } from '@/lib/wages';
 import { showDate, todayInIndia } from '../entries/data';
-import { BalanceCell, MoneyCell } from '../party/shared';
+import { BalanceCell, MoneyCell, Stat } from '../party/shared';
 import { payAccounts } from '../pay/data';
 import { saveSalaryMonth } from './actions';
 import { loadSalaryPeople, onTab, shownTabs, TAB_LABEL, TAB_PATH, type SalaryTab } from './data';
@@ -151,15 +151,17 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
       {asked.error && <p className="banner bad">{t(`labour.errors.${asked.error}`)}</p>}
       <PeriodBar path={path} period={period} today={today} t={t} monthOnly={labour} />
       <p className="muted">{t('salary.showing', { from: showDate(period.from), to: showDate(period.to) })}</p>
-      <dl className="bill-totals">
-        <div><dt>{t('salary.salary')}</dt><dd>{showPaise(sum('salary'))}</dd></div>
-        <div><dt>{t('salary.pf')}</dt><dd>{showPaise(sum('pf'))}</dd></div>
-        {pfPaid !== null && <div><dt>{t('tax.pfPaid')}</dt><dd>{showPaise(pfPaid)}</dd></div>}
-        <div><dt>{t('salary.cuts')}</dt><dd>{showPaise(sum('advance') + sum('deduction'))}</dd></div>
-        <div><dt>{t('salary.paid')}</dt><dd>{showPaise(sum('paid'))}</dd></div>
-        <div><dt>{t('salary.left')}</dt><dd>{showPaise(toPay('balance'))}</dd></div>
-        {extra < 0 && <div><dt>{t('party.statuses.extra')}</dt><dd className="plus">{showPaise(extra)}</dd></div>}
-      </dl>
+      <div className="stats one-row" aria-label={t('party.summary')}>
+        <Stat label={t('salary.kpi.people')} value={String(rows.length)} />
+        <Stat label={t('salary.salary')} value={showPaise(sum('salary'))}
+          note={labour ? t('salary.kpi.salaryNoteDays', { days: sum('days'), ot: sum('otHours') }) : undefined} />
+        <Stat label={t('salary.net')} value={showPaise(sum('net'))} note={t('salary.kpi.netNote')} />
+        <Stat label={t('salary.before')} value={showPaise(toPay('before'))} tone={toPay('before') > 0 ? 'owe' : undefined} note={t('salary.kpi.beforeNote')} />
+        <Stat label={t('salary.left')} value={showPaise(toPay('balance'))} tone={toPay('balance') > 0 ? 'owe' : 'done'}
+          note={t('salary.kpi.leftNote', { count: rows.filter((r) => r.balance > 0).length })} />
+        {extra < 0 && <Stat label={t('party.statuses.extra')} value={showPaise(extra)} tone="done"
+          note={t('salary.kpi.extraNote', { count: rows.filter((r) => r.balance < 0).length })} />}
+      </div>
       {pfPaid !== null && working && <TaxPaid reason="pf_paid" month={pfMonth} left={0} accounts={accounts} today={today} back={`${path}?${query}`} />}
       {pfPaid !== null && <p className="hint">{t('tax.pfHint')}</p>}
       {rows.length === 0 ? (

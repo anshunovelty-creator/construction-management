@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { AccountOptions } from '@/components/account-options';
 import { RupeesInput } from '@/components/form';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { PrintButton } from '@/components/print-button';
 import { requireProfile } from '@/lib/auth';
 import { isService, lastService, latestPaper, nextServiceAt, PAPER_NAMES, PAPERS, showHours, totalCost } from '@/lib/machines';
@@ -37,25 +38,25 @@ export default async function MachinePage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <Link href="/machines" className="back no-print"><Icon name="chevronLeft" size={16} /> {t('machines.title')}</Link>
-      <div className="ledger-head">
-        <div>
-          <h1>{machine.name}</h1>
-          <p className="muted">{machine.rented_to ? t('machines.withParty', { party: machine.rented_to }) : t('machines.notOnRent')}</p>
-        </div>
-        <div className="day-picker no-print">
+      <CollapsiblePageHeader
+        back={{ href: '/machines', label: t('machines.title') }}
+        title={machine.name}
+        subtitle={machine.rented_to ? t('machines.withParty', { party: machine.rented_to }) : t('machines.notOnRent')}
+        actions={<>
           <Link href={`/machines/${machine.id}/edit`} className="btn ghost">{t('machines.change')}</Link>
           <PrintButton label={t('ledger.print')} />
+        </>}
+        bar={<span className="cph-context">{t('machines.nextAt')} <b>{last ? showHours(nextServiceAt(last.running_hours, machine.service_every_hours)) : '–'}</b></span>}
+      >
+        <div className="stats">
+          <Stat label={t('machines.lastServiced')} value={last ? showDate(last.service_date) : t('machines.notYet')} note={last ? t('machines.atReading', { hours: showHours(last.running_hours) }) : undefined} />
+          <Stat label={t('machines.lastCost')} value={showPaise(last ? Number(last.cost_paise) : 0)} />
+          <Stat label={t('machines.nextAt')} value={last ? showHours(nextServiceAt(last.running_hours, machine.service_every_hours)) : '–'} note={t('machines.everyNote', { hours: showHours(machine.service_every_hours) })} />
+          <Stat label={t('machines.totalCost')} value={showPaise(totalCost(services))} note={t('machines.services', { count: services.length })} />
         </div>
-      </div>
+      </CollapsiblePageHeader>
       {error && <p className="banner bad">{t(`machines.errors.${error}`)}</p>}
 
-      <div className="stats">
-        <Stat label={t('machines.lastServiced')} value={last ? showDate(last.service_date) : t('machines.notYet')} note={last ? t('machines.atReading', { hours: showHours(last.running_hours) }) : undefined} />
-        <Stat label={t('machines.lastCost')} value={showPaise(last ? Number(last.cost_paise) : 0)} />
-        <Stat label={t('machines.nextAt')} value={last ? showHours(nextServiceAt(last.running_hours, machine.service_every_hours)) : '–'} note={t('machines.everyNote', { hours: showHours(machine.service_every_hours) })} />
-        <Stat label={t('machines.totalCost')} value={showPaise(totalCost(services))} note={t('machines.services', { count: services.length })} />
-      </div>
 
       <form action={addService.bind(null, machine.id)} className="card labour-form no-print">
         <h2 className="labour-form-title">{t('machines.addService')}</h2>

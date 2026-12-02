@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { Icon } from '@/components/icons';
 import { ListLink } from '@/components/list-link';
 import { MoneyPopup } from '@/components/money-popup';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { PrintButton } from '@/components/print-button';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
@@ -43,22 +44,21 @@ export default async function LenderPage({ params }: { params: Promise<{ id: str
 
   return (
     <>
-      <Link href="/borrowed" className="back no-print"><Icon name="chevronLeft" size={16} /> {t('borrowed.back')}</Link>
-      <div className="ledger-head">
-        <div>
-          <p className="muted ledger-firm">{firm.name}</p>
-          <h1>{person?.name ?? t('borrowed.noName')}</h1>
-        </div>
-        <PrintButton label={t('ledger.print')} />
-      </div>
-      <p className={`banner${left > 0 ? ' bad' : ''}`}><span><strong>{t('borrowed.left')}</strong> {showPaise(left)}</span></p>
-
-      {person?.is_active && accounts.length > 0 && (
-        <div className="quick-add no-print"><div className="quick-buttons">
-          {popup('out', 'loan_out', t('borrowed.give'))}
-          {popup('in', 'loan_in', t('borrowed.borrow'))}
-        </div></div>
-      )}
+      <CollapsiblePageHeader
+        back={{ href: '/borrowed', label: t('borrowed.back') }}
+        title={person?.name ?? t('borrowed.noName')}
+        subtitle={firm.name}
+        actions={<PrintButton label={t('ledger.print')} />}
+        bar={<>
+          <span className="cph-figure"><span className="cph-figure-label">{t('borrowed.left')}</span> <b className={left > 0 ? 'owe' : 'done'}>{showPaise(left)}</b></span>
+          {person?.is_active && accounts.length > 0 && <div className="quick-buttons no-print">
+            {popup('out', 'loan_out', t('borrowed.give'))}
+            {popup('in', 'loan_in', t('borrowed.borrow'))}
+          </div>}
+        </>}
+      >
+        <p className={`banner${left > 0 ? ' bad' : ''}`}><span><strong>{t('borrowed.left')}</strong> {showPaise(left)}</span></p>
+      </CollapsiblePageHeader>
 
       <div className="card table-wrap flush">
         <table className="ledger statement">

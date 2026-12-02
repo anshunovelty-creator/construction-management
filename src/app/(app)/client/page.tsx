@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { EntrySheet } from '@/components/entry-sheet';
@@ -111,45 +112,53 @@ export default async function ClientPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <Link href="/clients" className="back"><Icon name="chevronLeft" size={16} /> {t('client.home')}</Link>
-      <div className="party-head">
-        <h1>{client.name}</h1>
-        <p className="muted">{t('party.gst', { number: client.gst_number || t('party.noGst') })}</p>
-        {/* With no entries there is nothing to be settled, so no "fully received" either. */}
-        {rows.length > 0 && <StatusPill status={f.status} t={t} side="client" />}
-        <Link href={`/ledger?of=party:${client.id}`} className="btn ghost small">{t('nav.ledger')}</Link>
-        {profile.role === 'owner' && <Link href={`/party/opening?id=${client.id}`} className="btn ghost small">{t('partyOpening.button')}</Link>}
-      </div>
-      <p className="lede">
-        {opening
-          ? t('client.openingAsOf', { firm: firm.name, date: showDate(opening.entry_date) })
-          : t('client.noOpening', { firm: firm.name })}
-      </p>
+      <CollapsiblePageHeader
+        back={{ href: '/clients', label: t('client.home') }}
+        title={client.name}
+        subtitle={<>
+          {t('party.gst', { number: client.gst_number || t('party.noGst') })}
+          {/* With no entries there is nothing to be settled, so no status either. */}
+          {rows.length > 0 && <> <StatusPill status={f.status} t={t} side="client" /></>}
+        </>}
+        actions={<>
+          <Link href={`/ledger?of=party:${client.id}`} className="btn ghost small">{t('nav.ledger')}</Link>
+          {profile.role === 'owner' && <Link href={`/party/opening?id=${client.id}`} className="btn ghost small">{t('partyOpening.button')}</Link>}
+        </>}
+        bar={<>
+          <span className="cph-figure"><span className="cph-figure-label">{t(f.balance < 0 ? 'client.statuses.extra' : 'client.balance')}</span> <b className={f.balance < 0 ? 'owe' : 'done'} data-cph-to="balance">{showPaise(Math.abs(f.balance))}</b></span>
+          <ReceiveMoney
+            name={client.name}
+            firm={firm.name}
+            total={f.total}
+            received={f.paid}
+            balance={f.balance}
+            lastBill={bills.at(-1)?.receivable}
+            accounts={choices.moneyAccounts ?? []}
+            lastAccount={lastTo}
+            today={todayInIndia()}
+            save={postClientRows.bind(null, firm.id, client.id)}
+          />
+        </>}
+      >
+        <p className="lede">
+          {opening
+            ? t('client.openingAsOf', { firm: firm.name, date: showDate(opening.entry_date) })
+            : t('client.noOpening', { firm: firm.name })}
+        </p>
 
-      <div className="calc three" aria-label={t('party.summary')}>
-        <Stat label={t('client.total')} value={showPaise(f.total)}
-          note={t('client.includesOpening', { amount: showPaise(f.opening) })} />
-        <span className="op" aria-hidden="true">−</span>
-        <Stat label={t('client.received')} value={showPaise(f.paid)} tone="done"
-          note={f.lastPayment ? t('client.lastOn', { date: showDate(f.lastPayment) }) : t('client.nothingReceived')} />
-        <span className="op" aria-hidden="true">=</span>
-        {f.balance < 0
-          ? <Stat label={t('client.statuses.extra')} value={showPaise(-f.balance)} tone="owe" note={t('client.extraNote')} />
-          : <Stat label={t('client.balance')} value={showPaise(f.balance)} tone={f.balance > 0 ? 'due' : 'done'} note={t(f.balance > 0 ? 'client.balanceNote' : 'client.nothingLeft')} />}
-      </div>
+        <div className="calc three" aria-label={t('party.summary')}>
+          <Stat label={t('client.total')} value={showPaise(f.total)}
+            note={t('client.includesOpening', { amount: showPaise(f.opening) })} />
+          <span className="op" aria-hidden="true">−</span>
+          <Stat label={t('client.received')} value={showPaise(f.paid)} tone="done"
+            note={f.lastPayment ? t('client.lastOn', { date: showDate(f.lastPayment) }) : t('client.nothingReceived')} />
+          <span className="op" aria-hidden="true">=</span>
+          {f.balance < 0
+            ? <Stat label={t('client.statuses.extra')} value={showPaise(-f.balance)} tone="owe" note={t('client.extraNote')} morph="balance" />
+            : <Stat label={t('client.balance')} value={showPaise(f.balance)} tone={f.balance > 0 ? 'due' : 'done'} note={t(f.balance > 0 ? 'client.balanceNote' : 'client.nothingLeft')} morph="balance" />}
+        </div>
+      </CollapsiblePageHeader>
 
-      <ReceiveMoney
-        name={client.name}
-        firm={firm.name}
-        total={f.total}
-        received={f.paid}
-        balance={f.balance}
-        lastBill={bills.at(-1)?.receivable}
-        accounts={choices.moneyAccounts ?? []}
-        lastAccount={lastTo}
-        today={todayInIndia()}
-        save={postClientRows.bind(null, firm.id, client.id)}
-      />
 
       <Tabs initial={tab} tabs={[
         { key: 'bills', label: t('client.billsTitle'), count: billRows.length, panel: (

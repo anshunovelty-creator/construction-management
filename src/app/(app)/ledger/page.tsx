@@ -8,6 +8,8 @@ import { showPaise, roundOffSmall } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { loadNames, showDate, todayInIndia } from '../entries/data';
 import { PrintButton } from '@/components/print-button';
+import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { LedgerShare, type LedgerPdfData } from '@/components/ledger-share';
 import { Icon } from '@/components/icons';
 import Link from 'next/link';
 
@@ -83,38 +85,58 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   };
   const fileName = subject ? `${t('ledger.titleOf', { name: subject })} - ${firm.name}` : undefined;
 
+  const ledgerFilters = (
+    <form className="card ledger-filters no-print" method="get">
+      <div className="field">
+        <label htmlFor="ledger-of">{t('ledger.of')}</label>
+        <SearchSelect id="ledger-of" name="of" defaultValue={of} required placeholder={t('ledger.pick')} options={[
+          ...(parties ?? []).map((p) => ({ value: `party:${p.id}`, label: p.name, group: t(`ledger.groups.${p.kind as 'vendor' | 'client'}`) })),
+          ...(sites ?? []).map((x) => ({ value: `site:${x.id}`, label: x.name, group: t('ledger.groups.site') })),
+        ]} />
+      </div>
+      <div className="field">
+        <label htmlFor="ledger-from">{t('ledger.from')}</label>
+        <input id="ledger-from" type="date" name="from" defaultValue={from} />
+      </div>
+      <div className="field">
+        <label htmlFor="ledger-to">{t('ledger.to')}</label>
+        <input id="ledger-to" type="date" name="to" defaultValue={to} />
+      </div>
+      <button type="submit" className="btn">{t('ledger.show')}</button>
+      {of && (
+        <div className="day-picker">
+          {(from || to) && <Link href={`/ledger?of=${encodeURIComponent(of)}`} className="btn ghost">{t('ledger.allTransactions')}</Link>}
+          <Link href={monthLink(-1)} className="btn ghost" aria-label={t('ledger.prevMonth')}><Icon name="chevronLeft" /> {t('ledger.prevMonth')}</Link>
+          <Link href={monthLink(1)} className="btn ghost" aria-label={t('ledger.nextMonth')}>{t('ledger.nextMonth')} <Icon name="chevronRight" /></Link>
+        </div>
+      )}
+    </form>
+  );
+
   return (
     <>
-      <div className="ledger-head no-print">
-        <h1>{t('ledger.title')}</h1>
-        {subject && <PrintButton label={t('ledger.print')} title={fileName} />}
-      </div>
-
-      <form className="card ledger-filters no-print" method="get">
-        <div className="field">
-          <label htmlFor="ledger-of">{t('ledger.of')}</label>
-          <SearchSelect id="ledger-of" name="of" defaultValue={of} required placeholder={t('ledger.pick')} options={[
-            ...(parties ?? []).map((p) => ({ value: `party:${p.id}`, label: p.name, group: t(`ledger.groups.${p.kind as 'vendor' | 'client'}`) })),
-            ...(sites ?? []).map((x) => ({ value: `site:${x.id}`, label: x.name, group: t('ledger.groups.site') })),
-          ]} />
-        </div>
-        <div className="field">
-          <label htmlFor="ledger-from">{t('ledger.from')}</label>
-          <input id="ledger-from" type="date" name="from" defaultValue={from} />
-        </div>
-        <div className="field">
-          <label htmlFor="ledger-to">{t('ledger.to')}</label>
-          <input id="ledger-to" type="date" name="to" defaultValue={to} />
-        </div>
-        <button type="submit" className="btn">{t('ledger.show')}</button>
-        {of && (
-          <div className="day-picker">
-            {(from || to) && <Link href={`/ledger?of=${encodeURIComponent(of)}`} className="btn ghost">{t('ledger.allTransactions')}</Link>}
-            <Link href={monthLink(-1)} className="btn ghost" aria-label={t('ledger.prevMonth')}><Icon name="chevronLeft" /> {t('ledger.prevMonth')}</Link>
-            <Link href={monthLink(1)} className="btn ghost" aria-label={t('ledger.nextMonth')}>{t('ledger.nextMonth')} <Icon name="chevronRight" /></Link>
-          </div>
-        )}
-      </form>
+      {/* With a party, client or site picked, the header folds as the statement scrolls; its bar keeps whose ledger
+          and which dates in sight, with the month arrows. */}
+      {subject ? (
+        <CollapsiblePageHeader className="no-print"
+          title={t('ledger.titleOf', { name: subject })}
+          short={subject}
+          subtitle={firm.name}
+          actions={<PrintButton label={t('ledger.print')} title={fileName} />}
+          bar={<>
+            <span className="cph-context"><b>{from || to ? `${from ? showDate(from) : '…'} – ${to ? showDate(to) : '…'}` : t('ledger.allTransactions')}</b></span>
+            <Link href={monthLink(-1)} className="btn ghost small" aria-label={t('ledger.prevMonth')}><Icon name="chevronLeft" size={16} /></Link>
+            <Link href={monthLink(1)} className="btn ghost small" aria-label={t('ledger.nextMonth')}><Icon name="chevronRight" size={16} /></Link>
+          </>}
+        >
+          {ledgerFilters}
+        </CollapsiblePageHeader>
+      ) : (
+        <>
+          <div className="ledger-head no-print"><h1>{t('ledger.title')}</h1></div>
+          {ledgerFilters}
+        </>
+      )}
 
       {!subject ? (
         <p className="card empty">{of ? t('ledger.notFound') : t('ledger.hint')}</p>
@@ -217,6 +239,41 @@ async function Statement({ firm, id, party, site, subject, from, to, names: load
     ? t('ledger.period', { from: from ? showDate(from) : t('ledger.start'), to: showDate(to || todayInIndia()) })
     : t('ledger.allEntries', { to: showDate(todayInIndia()) });
 
+  // The same statement for the shared PDF: every figure and word as on the page, balances in plain text.
+  const balanceText = (exact: number, paise = side === 'site' ? exact : roundOffSmall(exact)) => (side === 'site' || paise === 0 ? drCr(paise)
+    : `${side === 'vendor' && paise > 0 ? '-' : ''}${drCr(paise)} ${t(`ledger.balanceWord.${side}.${paise > 0 ? 'dr' : 'cr'}`)}`);
+  const tone = closingGood ? 'plus' as const : 'minus' as const;
+  const pdf: LedgerPdfData = {
+    firm: firm.name,
+    title: t('ledger.statementOf', { name: subject }),
+    details: [],
+    period,
+    printedOn: t('ledger.printedOn', { date: showDate(todayInIndia()) }),
+    summary: [
+      { label: t('ledger.openingBalance'), value: balanceText(s.opening) },
+      { label: t(`ledger.debit.${side}`), value: showPaise(s.debit) },
+      { label: t(`ledger.credit.${side}`), value: showPaise(s.credit) },
+      { label: t('ledger.closingBalance'), value: balanceText(s.closing), tone },
+    ],
+    words: closingWords,
+    wordsTone: tone,
+    head: { date: t('ledger.date'), particulars: t('ledger.particulars'), ref: t('ledger.billNo'), debit: t(`ledger.debit.${side}`), credit: t(`ledger.credit.${side}`), balance: t('ledger.balance') },
+    opening: { date: from ? showDate(from) : '', title: t('ledger.openingBalance'), debit: '', credit: '', balance: balanceText(s.opening) },
+    rows: s.lines.map((r) => ({
+      date: showDate(r.date),
+      title: `${t(`entryTypes.${r.entry_type}.title`)}${r.common ? ` (${t('ledger.common')})` : ''}`,
+      detail: [...r.detail, r.narration].filter(Boolean).join(' · ') || undefined,
+      ref: r.reference || r.serial,
+      debit: r.debit ? showPaise(r.debit) : '',
+      credit: r.credit ? showPaise(r.credit) : '',
+      balance: balanceText(r.balance),
+    })),
+    empty: t('ledger.none'),
+    closing: { date: showDate(to || todayInIndia()), title: t('ledger.closingBalance'), debit: showPaise(s.debit), credit: showPaise(s.credit), balance: balanceText(s.closing) },
+    pageLabel: t('pdf.page', { page: '{page}', pages: '{pages}' }),
+  };
+  const fileName = `${t('ledger.titleOf', { name: subject })} - ${firm.name}${from || to ? ` ${from || ''} to ${to || todayInIndia()}` : ''}`;
+
   return (
         <article className="ledger-paper">
           <header className="paper-head">
@@ -225,7 +282,10 @@ async function Statement({ firm, id, party, site, subject, from, to, names: load
               <h2>{t('ledger.statementOf', { name: subject })}</h2>
               <p className="muted">{period}</p>
             </div>
-            <p className="muted ledger-printed">{t('ledger.printedOn', { date: showDate(todayInIndia()) })}</p>
+            <div className="slip-period">
+              <p className="muted ledger-printed">{t('ledger.printedOn', { date: showDate(todayInIndia()) })}</p>
+              <LedgerShare data={pdf} fileName={fileName} />
+            </div>
           </header>
 
           <dl className="paper-summary">

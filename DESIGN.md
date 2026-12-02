@@ -44,3 +44,4 @@ body 15px, labels 13–14px. Every number uses tabular figures (`.num`, `.amount
 - No eyebrow/kicker labels above headings; section headings use `.section-title`.
 - Motion 150–280ms, ease-out, state changes only; all of it off under `prefers-reduced-motion`.
 - Touch targets ≥44px on phones; inputs 16px so Android does not zoom.
+- **Detail pages fold their header** (`CollapsiblePageHeader`, `.cph` in globals.css): as the page scrolls, the big title glides and shrinks into the bar, the back chevron and the key figures move onto their places there, the other buttons gather into a ⋯ menu and the rest fades under the bar, all tied to the scroll and reversible at any point. The bar keeps the context (month, dates), the main figures and buttons. Height never changes, so nothing jumps. Lists, forms and the daily report keep a plain header.

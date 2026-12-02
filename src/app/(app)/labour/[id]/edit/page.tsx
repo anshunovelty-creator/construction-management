@@ -30,7 +30,9 @@ export default async function EditLabourWorkerPage({ params, searchParams }: { p
   const today = todayInIndia();
   return (
     <>
-      <Link href={`/labour/family/${person.head_id}`} className="back"><Icon name="chevronLeft" size={16} /> {t('labour.tabs.workers')}</Link>
+      {person.head_id === id
+        ? <Link href={`/labour/family/${id}`} className="back"><Icon name="chevronLeft" size={16} /> {t('labour.tabs.workers')}</Link>
+        : <Link href={`/labour/family/${person.head_id}/members`} className="back"><Icon name="chevronLeft" size={16} /> {t('labour.manageMembers')}</Link>}
       <h1>{t('labour.changeOf', { name: person.name })}</h1>
       {error && <p className="banner bad">{t(`labour.errors.${error}`)}</p>}
       <WorkerForm action={saveWorker.bind(null, id)} worker={person} rate={rateFor(person.rates, today.slice(0, 7))} today={today}
