@@ -37,6 +37,8 @@ const PATHS = {
   receive: <><rect x="2" y="6" width="20" height="13" rx="2" /><circle cx="12" cy="12.5" r="2.5" /><path d="M6 12.5h.01M18 12.5h.01" /><path d="m9 1 3 2 3-2" /></>,
   tool: <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z" />,
   calc: <><rect x="4" y="2" width="16" height="20" rx="2" /><path d="M8 6h8M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h4" /></>,
+  // WhatsApp's speech bubble with the handset inside (drawn in the line style); shown in WhatsApp green (.icon-wa).
+  whatsapp: <><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /><path fill="currentColor" stroke="none" d="M9.1 7.4c.25-.5.55-.5.85-.5h.45c.25 0 .45.1.55.4l.75 1.8c.1.25.05.5-.1.7l-.5.6c-.12.14-.13.33-.03.5.45.85 1.35 1.85 2.4 2.4.17.1.36.09.5-.03l.62-.62c.18-.18.43-.22.65-.11l1.7.85c.22.11.36.33.36.58v.4c0 .45-.2.8-.55 1.02-.65.42-1.5.6-2.45.38-1.8-.42-3.75-2.1-4.8-3.9-.65-1.15-.85-2.2-.6-3.05.07-.38.15-.68.25-.98z" /></>,
   share: <><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></>,
   download: <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />,
   bank: <><path d="M3 21h18M5 21V10M19 21V10M9.5 21V10M14.5 21V10" /><path d="m2 10 10-7 10 7z" /></>,

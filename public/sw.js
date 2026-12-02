@@ -1,7 +1,8 @@
 // The app's service worker (2026-12-01). It keeps only the app's own code and style files (/_next/static, whose names
 // change with every release), so a second visit loads them from the phone. Pages, saves and data always go to the
 // network: they hold each person's money, and phones get shared. With no internet, a page shows a short offline note.
-const CACHE = 'static-v1';
+// v2 (2026-12-02): drops files a dev server's copy had kept under names that do not change.
+const CACHE = 'static-v2';
 const KEEP = 400; // files; the oldest go first
 
 const OFFLINE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -44,7 +45,8 @@ self.addEventListener('fetch', (event) => {
       const kept = await cache.match(request);
       if (kept) return kept;
       const response = await fetch(request);
-      if (response.ok) {
+      // Only files the server marks as never changing (a release's); a dev server's change under the same name.
+      if (response.ok && /immutable/.test(response.headers.get('cache-control') ?? '')) {
         await cache.put(request, response.clone());
         const keys = await cache.keys();
         for (const old of keys.slice(0, Math.max(0, keys.length - KEEP))) await cache.delete(old);

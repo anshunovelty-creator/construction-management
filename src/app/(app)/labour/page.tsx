@@ -9,11 +9,20 @@ import { MoneyCell, Stat } from '../party/shared';
 import { loadFamilies } from './data';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { BarFigure } from '@/app/(app)/party/shared';
+import { waNumber } from '@/lib/whatsapp';
 
 /**
  * Everyone in Labour payment, a family to a line: a single worker is a family of one, and a family's members are paid
  * through its head. Only the heads are listed, with what the family is owed.
  */
+/** The head's phone, which the family page's WhatsApp button uses: shown grouped, or marked when missing or not a mobile. */
+function PhoneCell({ phone, none, bad }: { phone: string; none: string; bad: string }) {
+  const n = waNumber(phone);
+  if (n) return <td className="nowrap">{n.slice(2, 7)} {n.slice(7)}</td>;
+  if (!phone.trim()) return <td className="muted">{none}</td>;
+  return <td className="phone-bad">{phone} <span className="ledger-note">{bad}</span></td>;
+}
+
 export default async function LabourPage() {
   await requireProfile('owner', 'office', 'labour');
   const t = await getTranslations();
@@ -45,6 +54,7 @@ export default async function LabourPage() {
               <thead>
                 <tr>
                   <th>{t('labour.name')}</th>
+                  <th>{t('labour.phone')}</th>
                   <th className="num">{t('labour.members')}</th>
                   <th className="num">{t('party.balance')}</th>
                   <th className="num">{t('party.statuses.extra')}</th>
@@ -52,13 +62,14 @@ export default async function LabourPage() {
               </thead>
               <tbody>
                 {families.map((f) => (
-                  <tr key={f.head.id} data-name={f.members.map((m) => m.name).join(' ')}>
+                  <tr key={f.head.id} data-name={[...f.members.map((m) => m.name), (f.head.phone ?? '').replace(/\D/g, '')].join(' ')}>
                     <td>
                       <ListLink href={`/labour/family/${f.head.id}`} className="party-link">{f.head.name}</ListLink>
                       {f.members.length > 1
                         ? <span className="muted"> · {t('labour.withMembers', { names: f.members.slice(1).map((m) => m.name).join(', ') })}</span>
                         : f.head.skill && <span className="muted"> · {f.head.skill}</span>}
                     </td>
+                    <PhoneCell phone={f.head.phone ?? ''} none={t('labour.phoneNone')} bad={t('labour.phoneBad')} />
                     <td className="num">{f.members.length}</td>
                     <MoneyCell paise={Math.max(f.balance, 0)} strong tone="minus" />
                     <MoneyCell paise={Math.min(f.balance, 0)} strong tone="plus" />
@@ -67,7 +78,7 @@ export default async function LabourPage() {
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={2}>{t('party.grandTotal')}</td>
+                  <td colSpan={3}>{t('party.grandTotal')}</td>
                   <MoneyCell paise={toPay} strong tone="minus" />
                   <MoneyCell paise={-extra} strong tone="plus" />
                 </tr>

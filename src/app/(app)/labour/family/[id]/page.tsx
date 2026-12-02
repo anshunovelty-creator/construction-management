@@ -9,6 +9,7 @@ import { personPdf } from '@/components/ledger-pdf/person';
 import { familyStatement } from '@/lib/ledger/person-statement';
 import { PayPeople } from '@/components/pay-people';
 import { requireProfile } from '@/lib/auth';
+import { waLink } from '@/lib/whatsapp';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { showDate, todayInIndia } from '../../../entries/data';
@@ -56,6 +57,13 @@ export default async function FamilyPage({ params, searchParams }: {
     t, firm: firm?.name ?? null, name: familyName, from: `${month}-01`, to: monthEnd, today,
     details: [single ? head.skill : members.map((m) => m.name).join(', '), head.phone].filter(Boolean),
   });
+  // That head's own WhatsApp chat, with the month's figures typed in (the PDF is attached there by hand).
+  const waText = t('labour.waMessage', {
+    name: head.name, firm: firm?.name ?? 'none', month: showMonth(month),
+    salary: showPaise(thisMonth?.salary ?? 0), cuts: showPaise((thisMonth?.advance ?? 0) + (thisMonth?.deduction ?? 0)), paid: showPaise(thisMonth?.paid ?? 0),
+    left: t('labour.waLeft', { tone: left > 0 ? 'pay' : left < 0 ? 'extra' : 'none', amount: showPaise(Math.abs(left)) }),
+  });
+  const wa = waLink(head.phone, waText);
   const moneySum = (kind: string) => money.filter((l) => l.kind === kind).reduce((s, l) => s + Number(l.amount_paise), 0);
 
   return (
@@ -69,7 +77,7 @@ export default async function FamilyPage({ params, searchParams }: {
           <Link href={`/labour/family/${head.id}/opening`} className="btn ghost">{t(opening ? 'labour.opening.change' : 'labour.opening.button')}</Link>
           <Link href={`/labour/${head.id}/edit`} className="btn ghost">{t('labour.change')}</Link>
           <PrintButton label={t('ledger.print')} />
-          <LedgerShare data={pdf} fileName={`${t('pdf.ledgerOf', { name: familyName })} ${showMonth(month)}`} />
+          <LedgerShare data={pdf} fileName={`${t('pdf.ledgerOf', { name: familyName })} ${showMonth(month)}`} whatsapp={wa ? { href: wa, name: head.name } : undefined} />
         </>}
         bar={<>
           <AutoForm action={`/labour/family/${head.id}`} className="date-filter no-print">

@@ -46,9 +46,15 @@ const named = (e: unknown, name: string) => e instanceof DOMException && e.name 
 /**
  * Share ledger and Download PDF. The PDF is made in the browser when asked for and never kept anywhere: Share opens
  * the phone's share sheet with the file (the person picks WhatsApp and whom to send it to); where files cannot be
- * shared (most computers), it is downloaded to attach by hand. Cancelling the share sheet says nothing.
+ * shared (most computers), it is downloaded to attach by hand. Cancelling the share sheet says nothing. With `whatsapp`
+ * (a labour family's head with a phone), that person's own chat takes Share's place, with the figures typed in.
  */
-export function LedgerShare({ data, fileName }: { data: LedgerPdfData; fileName: string }) {
+export function LedgerShare({ data, fileName, whatsapp }: {
+  data: LedgerPdfData;
+  fileName: string;
+  /** That person's WhatsApp chat (a wa.me link with the message typed in): opens it and saves the PDF to attach there. */
+  whatsapp?: { href: string; name: string };
+}) {
   const t = useTranslations('pdf');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -98,12 +104,34 @@ export function LedgerShare({ data, fileName }: { data: LedgerPdfData; fileName:
     }
   };
 
+  // The chat opens from the link itself (always allowed); the PDF is made and saved meanwhile, to attach in the chat.
+  const toChat = async () => {
+    setNote('');
+    setBusy(true);
+    try {
+      download(await make());
+      setNote(t('whatsappNote'));
+    } catch {
+      setNote(t('failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const waiting = ready?.data === data;
   return (
     <span className="ledger-share no-print">
-      <button type="button" className={`btn small${waiting ? '' : ' ghost'}`} onClick={share} disabled={busy} aria-busy={busy}>
-        <Icon name="share" size={16} /> {busy ? t('making') : waiting ? t('shareNow') : t('share')}
-      </button>
+      {whatsapp && (
+        <a href={whatsapp.href} target="_blank" rel="noopener noreferrer" className="btn small wa" onClick={() => { void toChat(); }}>
+          <span className="icon-wa"><Icon name="whatsapp" size={16} /></span> {t('whatsappTo', { name: whatsapp.name })}
+        </a>
+      )}
+      {/* One WhatsApp button: the person's own chat when we have their number, else the share sheet. */}
+      {!whatsapp && (
+        <button type="button" className={`btn small${waiting ? '' : ' ghost'}`} onClick={share} disabled={busy} aria-busy={busy}>
+          <span className="icon-wa"><Icon name="whatsapp" size={16} /></span> {busy ? t('making') : waiting ? t('shareNow') : t('share')}
+        </button>
+      )}
       <button type="button" className="btn ghost small" onClick={save} disabled={busy}>
         <Icon name="download" size={16} /> {t('download')}
       </button>

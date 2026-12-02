@@ -1759,3 +1759,11 @@ button[type='submit'][aria-busy='true']::before {
 }
 /* Amounts kept in the bar only where it has a laptop's room. */
 @media (max-width: 1199px) { .cph-bar .cph-figure.wide { display: none; } }
+/* A worker's phone that WhatsApp cannot use (Workers list). */
+.phone-bad, .phone-bad .ledger-note { color: var(--minus); }
+/* WhatsApp's green on its icon (Share ledger, WhatsApp {name}), so it reads as WhatsApp at a glance; white on a filled button. */
+.icon-wa { display: inline-flex; }
+.icon-wa .icon, .btn .icon-wa .icon { color: #1fa855; }
+.btn.wa .icon-wa .icon { color: #fff; }
+.btn.wa { background: #1fa855; border-color: #1fa855; color: #fff; }
+.btn.wa:hover { background: #188a46; border-color: #188a46; }
