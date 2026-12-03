@@ -24,7 +24,7 @@ export default async function PaySalaryPage({ searchParams }: { searchParams: Pr
   const today = todayInIndia();
   const [people, accounts] = await Promise.all([loadSalaryPeople(db, today), payAccounts(db, profile.role, working.firm.id)]);
   const rows = people.filter((p) => onTab(p, kind)).map((p) => ({
-    // What is due up to this month; a month not yet over counts in full for staff, as on the Salary page.
+    // What is due now: a fixed salary counts to the end of last month (see salaryCountsUntil), as on the Salary page.
     id: p.id, name: p.name, left: salaryLedger(p.person).filter((m) => m.month <= today.slice(0, 7)).at(-1)?.balance ?? 0, active: p.is_active,
   })).filter((r) => r.active || r.left !== 0);
 

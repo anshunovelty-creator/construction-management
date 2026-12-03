@@ -8,6 +8,7 @@ import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { payPerDay, pfCut, pfRate, salaryPeriod, salaryRow, type PersonKind } from '@/lib/wages';
 import { showDate, todayInIndia } from '../entries/data';
+import { showMonth } from '../labour/data';
 import { BalanceCell, MoneyCell, Stat } from '../party/shared';
 import { payAccounts } from '../pay/data';
 import { saveSalaryMonth } from './actions';
@@ -141,6 +142,8 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
     <>
       <CollapsiblePageHeader title={t('salary.title')} bar={<>
         {labour && rows.length > 0 && <RowFilter table="salary-sheet" label={t('labour.search')} placeholder={t('labour.searchHint')} none={t('labour.searchNone')} />}
+        {/* The month (or dates) being worked on stays in sight however far the sheet is scrolled. */}
+        <span className="cph-context"><b>{period.month ? showMonth(period.month) : `${showDate(period.from)} – ${showDate(period.to)}`}</b></span>
         <BarFigure label={t('salary.left')} value={showPaise(toPay('balance'))} tone={toPay('balance') > 0 ? 'owe' : 'done'} to="left" />
         <Link href={`/salary/pay?kind=${tab}`} className="btn no-print">{t('pay.salaryButton')}</Link>
       </>}>
