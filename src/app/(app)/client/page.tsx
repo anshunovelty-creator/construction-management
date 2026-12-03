@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { ListLink as Link } from '@/components/list-link';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { ListLink as Link } from '@/components/list-link';
 import type { getTranslations } from 'next-intl/server';
 import type { Group, LineRow, Names, Plain } from '@/lib/ledger/plain';
 import { showPaise } from '@/lib/money';

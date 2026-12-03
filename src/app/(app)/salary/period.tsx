@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { ListLink as Link } from '@/components/list-link';
 import type { getTranslations } from 'next-intl/server';
 import { AutoForm } from '@/components/auto-form';
 import { lastMonth } from '@/lib/wages';

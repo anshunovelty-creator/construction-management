@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
+import { ListLink as Link } from '@/components/list-link';
 import { Fragment, startTransition, useEffect, useRef, useState, useTransition } from 'react';
 import { AccountOptions } from '@/components/account-options';
 import { asRupees, toPaise, type FormState } from '@/components/form';

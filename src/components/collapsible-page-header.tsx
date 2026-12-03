@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { ListLink as Link } from '@/components/list-link';
 import { useEffect, useId, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { Icon } from './icons';

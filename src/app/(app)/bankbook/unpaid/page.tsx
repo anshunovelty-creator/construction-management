@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { ListLink as Link } from '@/components/list-link';
 import { getTranslations } from 'next-intl/server';
 import { AccountOptions } from '@/components/account-options';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';

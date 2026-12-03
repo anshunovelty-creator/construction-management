@@ -11,7 +11,7 @@ import { PrintButton } from '@/components/print-button';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { LedgerShare, type LedgerPdfData } from '@/components/ledger-share';
 import { Icon } from '@/components/icons';
-import Link from 'next/link';
+import { ListLink as Link } from '@/components/list-link';
 
 interface Line {
   entry_id: string;

@@ -1,5 +1,5 @@
 import { ViewTransition } from 'react';
-import Link from 'next/link';
+import { ListLink as Link } from '@/components/list-link';
 import { getTranslations } from 'next-intl/server';
 import { FirmSwitch } from '@/components/firm-switch';
 import { FitTables } from '@/components/fit-tables';

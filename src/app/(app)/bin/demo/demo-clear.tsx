@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
+import { ListLink as Link } from '@/components/list-link';
 import { useActionState, useEffect, useState } from 'react';
 import { sameName } from '@/lib/delete';
 import type { DemoState } from '../actions';

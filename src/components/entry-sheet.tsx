@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { ListLink as Link } from '@/components/list-link';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { SearchSelect } from '@/components/search-select';

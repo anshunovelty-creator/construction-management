@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { ListLink } from './list-link';
 import { usePathname } from 'next/navigation';
 
@@ -20,11 +21,9 @@ export function NavLink({
 }) {
   const path = usePathname();
   const current = path === href || path === section || (!exact && path.startsWith(`${section}/`));
-  return (
-    // A menu page is loaded in full when the pointer or a finger reaches it (not ahead of time: that was
-    // ~30 server renders on every page view, owner decision 2026-12-03), so a click still opens it at once.
-    <ListLink href={href} full className={className} aria-current={current ? 'page' : undefined}>
-      {children}
-    </ListLink>
-  );
+  const props = { href, className, 'aria-current': current ? ('page' as const) : undefined, children };
+  // Owner decision 2026-12-03: the phone's bottom tabs (4–5 pages, hidden on a laptop so never fetched there)
+  // are loaded in full ahead of time, so a tap opens them at once. The rest of the menu (~30 pages) is loaded
+  // in full only when the pointer or a finger reaches it: ahead of time it was ~30 server renders per page view.
+  return className === 'tab-item' ? <Link prefetch {...props} /> : <ListLink full {...props} />;
 }

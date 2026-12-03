@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { ListLink as Link } from '@/components/list-link';
 import { getTranslations } from 'next-intl/server';
 import { PayPeople } from '@/components/pay-people';
 import { RowFilter } from '@/components/row-filter';
