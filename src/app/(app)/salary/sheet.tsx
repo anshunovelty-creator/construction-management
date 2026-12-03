@@ -23,7 +23,7 @@ import { BarFigure } from '@/app/(app)/party/shared';
  * advances and deductions taken off, what was left from before, what was paid and what is left. A name opens their
  * slip and ledger.
  */
-export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searchParams: Promise<{ month?: string; from?: string; to?: string; error?: string; taxError?: string }> }) {
+export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searchParams: Promise<{ month?: string; from?: string; to?: string; error?: string; taxError?: string; current?: string }> }) {
   const profile = await requireProfile('owner', 'office');
   const t = await getTranslations();
   const today = todayInIndia();
@@ -32,7 +32,9 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
   const labour = kind === 'worker';
   // Labour is typed by the month.
   const period = salaryPeriod(labour ? { month: asked.month ?? asked.from?.slice(0, 7) ?? today.slice(0, 7) } : asked, today);
-  const query = periodQuery(period);
+  // Staff and operators: this month's fixed salary is added only when the switch is on.
+  const current = !labour && asked.current === '1';
+  const query = periodQuery(period, current);
   const path = TAB_PATH[tab];
   const pfMonth = period.from.slice(0, 7);
   const inPeriod = (date: string) => date >= period.from && date <= period.to;
@@ -48,7 +50,7 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
     period.month ? db.from('tax_rows').select('amount_paise').eq('account', 'pf_paid').eq('month', period.month) : null,
   ]);
   const pfPaid = taxes ? (taxes.data ?? []).reduce((s, r) => s + Number(r.amount_paise), 0) : null;
-  const rows = (await loadSalaryPeople(db, today))
+  const rows = (await loadSalaryPeople(db, today, undefined, current))
     .filter((p) => onTab(p, tab))
     .map((p) => ({ ...p, ...salaryRow(p.person, period.from, period.to), cut: pfCut(p.kind, p.person.pf, pfMonth) }))
     // Everyone on the list, and anyone else with money left either way.
@@ -152,7 +154,7 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
         <p className="lede">{tab === 'operator' ? t('salary.ledeOperators', { firm: working?.firm.name ?? '' }) : t(kind === 'staff' ? 'salary.ledeStaff' : 'salary.ledeLabour')}</p>
         {asked.taxError && <p className="banner bad" role="alert">{asked.taxError}</p>}
         {asked.error && <p className="banner bad">{t(`labour.errors.${asked.error}`)}</p>}
-        <PeriodBar path={path} period={period} today={today} t={t} monthOnly={labour} />
+        <PeriodBar path={path} period={period} today={today} t={t} monthOnly={labour} current={labour ? undefined : current} />
         <p className="muted">{t('salary.showing', { from: showDate(period.from), to: showDate(period.to) })}</p>
         <div className="stats one-row" aria-label={t('party.summary')}>
           <Stat label={t('salary.kpi.people')} value={String(rows.length)} />

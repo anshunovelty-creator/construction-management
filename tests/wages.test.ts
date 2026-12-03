@@ -98,3 +98,24 @@ it('offers a worker\'s pay per day from the last month typed, else the first one
   expect(payPerDay(months, '2026-08')).toBe(50_000);
   expect(payPerDay([], '2026-11')).toBe(0);
 });
+
+it("counts a fixed salary to the end of last month, or this month's too when switched on, while money given this month still counts", async () => {
+  const { salaryCountsUntil, salaryLedger, salaryRow } = await import('@/lib/wages');
+  expect(salaryCountsUntil('2026-12-03')).toBe('2026-11-30');
+  expect(salaryCountsUntil('2026-12-31')).toBe('2026-11-30');
+  expect(salaryCountsUntil('2027-01-15')).toBe('2026-12-31');
+  expect(salaryCountsUntil('2026-12-03', true)).toBe('2026-12-31');
+  expect(salaryCountsUntil('2027-02-10', true)).toBe('2027-02-28');
+
+  const operator = {
+    kind: 'staff' as const, ratePaise: 2_000_000, from: '2026-11-01', to: '2026-12-31', months: [], pf: [], pfRates: [],
+    money: [{ money_date: '2026-12-02', kind: 'advance' as const, amount_paise: 300_000 }],
+  };
+  // Switch off: November's ₹20,000 less 12% PF (₹17,600) is due, December's salary is not counted; the advance is.
+  const off = { ...operator, salaryUntil: salaryCountsUntil('2026-12-03') };
+  expect(salaryLedger(off).map((m) => m.month)).toEqual(['2026-11', '2026-12']);
+  expect(salaryRow(off, '2026-12-01', '2026-12-31')).toMatchObject({ salary: 0, before: 1_760_000, advance: 300_000, balance: 1_460_000 });
+  // Switch on: December's salary comes in.
+  const on = { ...operator, salaryUntil: salaryCountsUntil('2026-12-03', true) };
+  expect(salaryRow(on, '2026-12-01', '2026-12-31')).toMatchObject({ salary: 2_000_000, balance: 3_220_000 });
+});

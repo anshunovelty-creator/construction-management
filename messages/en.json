@@ -1314,6 +1314,7 @@
     "from": "From",
     "to": "to",
     "showing": "{from} to {to}",
+    "includeThisMonth": "Include this month's salary",
     "labour": "Skill",
     "staff": "Staff",
     "operators": "Operators",

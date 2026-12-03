@@ -34,7 +34,7 @@ export default async function SalarySlipPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ month?: string; from?: string; to?: string; error?: string }>;
+  searchParams: Promise<{ month?: string; from?: string; to?: string; error?: string; current?: string }>;
 }) {
   const profile = await requireProfile('owner', 'office');
   const { id } = await params;
@@ -43,7 +43,7 @@ export default async function SalarySlipPage({
   const asked = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const db = await createClient();
-  const [person] = await loadSalaryPeople(db, today, id);
+  const [person] = await loadSalaryPeople(db, today, id, asked.current === '1');
   if (!person) notFound();
   // Staff: a fixed salary for the period. A worker's is typed by the month.
   const staff = person.kind === 'staff';
@@ -54,7 +54,8 @@ export default async function SalarySlipPage({
   const ledgerLeft = ledger.filter((m) => m.month <= today.slice(0, 7)).at(-1)?.balance ?? 0;
   const working = await getWorkingFirm();
   const accounts = working ? await payAccounts(db, profile.role, working.firm.id) : [];
-  const query = periodQuery(period);
+  const current = staff && asked.current === '1';
+  const query = periodQuery(period, current);
   const pfMonth = period.from.slice(0, 7);
   const cut = pfCut(person.kind, person.person.pf, pfMonth);
   // The period's statement for the shared PDF, closing on the slip's own figure.
@@ -87,7 +88,7 @@ export default async function SalarySlipPage({
           {working && (working.firm.runs_labour || !person.is_operator) && <a href="#money" className="btn">{t('quick.pay')}</a>}
         </>}
       >
-        <PeriodBar path={`/salary/${id}`} period={period} today={today} t={t} monthOnly={!staff} />
+        <PeriodBar path={`/salary/${id}`} period={period} today={today} t={t} monthOnly={!staff} current={staff ? current : undefined} />
       </CollapsiblePageHeader>
       {asked.error && <p className="banner bad">{t(`labour.errors.${asked.error}`)}</p>}
 

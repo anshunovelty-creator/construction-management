@@ -27,6 +27,15 @@ export function monthParts(from: string, to: string): [string, string][] {
   return parts;
 }
 
+/**
+ * The last day a fixed salary counts to on `today` (owner decision 2026-12-03): the end of last month, so what is left or paid
+ * extra reads clean all month; with `thisMonth` (the Salary page's switch, off by default), the end of this month.
+ */
+export function salaryCountsUntil(today: string, thisMonth = false): string {
+  if (thisMonth) return `${today.slice(0, 7)}-${String(daysInMonth(today)).padStart(2, '0')}`;
+  return new Date(Date.parse(`${today.slice(0, 7)}-01T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+}
+
 /** Staff salary for from–to: the whole month's salary for each full month, by calendar days for part of one. */
 export const staffSalary = (monthlyPaise: number, from: string, to: string): number =>
   monthParts(from, to).reduce((total, [a, b]) =>
@@ -114,6 +123,8 @@ export interface SalaryPerson {
   /** The days they can earn in: staff are paid every day of it; workers for the months typed. */
   from: string;
   to: string;
+  /** Staff: their salary counts only up to this day (see salaryCountsUntil); money lines still count to `to`. */
+  salaryUntil?: string;
   /** Workers only: staff have a fixed salary. */
   months: TypedMonth[];
   money: SalaryMoney[];
@@ -141,7 +152,8 @@ export interface SalaryFigures {
 /** From–to dates: the salary earned, PF cut on it month by month, and the money given or taken off with a date in it. */
 export function salaryFigures(p: SalaryPerson, from: string, to: string): SalaryFigures {
   const f = { days: 0, otHours: 0, salary: 0, pf: 0, advance: 0, deduction: 0, net: 0, paid: 0 };
-  const [a0, b0] = [from > p.from ? from : p.from, to < p.to ? to : p.to];
+  const end = p.salaryUntil && p.salaryUntil < p.to ? p.salaryUntil : p.to;
+  const [a0, b0] = [from > p.from ? from : p.from, to < end ? to : end];
   for (const [a, b] of a0 <= b0 ? monthParts(a0, b0) : []) {
     const typed = p.kind === 'worker' ? p.months.filter((m) => m.month >= a && m.month <= b) : [];
     const salary = p.kind === 'staff' ? staffSalary(p.ratePaise, a, b) : typed.reduce((t, m) => t + Number(m.salary_paise), 0);

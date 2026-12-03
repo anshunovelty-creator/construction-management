@@ -1,5 +1,5 @@
 import type { createClient } from '@/lib/supabase/server';
-import { daysInMonth, type PersonKind, type PfRate, type PfSwitch, type SalaryMoney, type SalaryOpening, type SalaryPerson, type TypedMonth } from '@/lib/wages';
+import { daysInMonth, salaryCountsUntil, type PersonKind, type PfRate, type PfSwitch, type SalaryMoney, type SalaryOpening, type SalaryPerson, type TypedMonth } from '@/lib/wages';
 import { allRows } from '../labour/data';
 
 type Db = Awaited<ReturnType<typeof createClient>>;
@@ -35,7 +35,7 @@ const endOfMonth = (date: string) => `${date.slice(0, 7)}-${String(daysInMonth(d
  * Every worker and staff member (or one), with their typed months, money lines and PF switches. The daily report's
  * attendance is not read here: it is the site's day, not anyone's pay.
  */
-export async function loadSalaryPeople(db: Db, today: string, id?: string) {
+export async function loadSalaryPeople(db: Db, today: string, id?: string, thisMonth = false) {
   const one = (column: string): [string, string] | undefined => (id ? [column, id] : undefined);
   const [parties, months, money, pf, pfRates, openings] = await Promise.all([
     allRows<Omit<SalaryParty, 'kind'> & { kind: string }>(db, 'parties', ['name', 'id'], one('id')),
@@ -53,7 +53,9 @@ export async function loadSalaryPeople(db: Db, today: string, id?: string) {
     const from = [dates[0], p.kind === 'staff' ? p.pay_from ?? p.created_at.slice(0, 10) : undefined].filter((d): d is string => !!d).sort()[0] ?? today;
     const to = p.is_active && p.kind === 'staff' ? endOfMonth(today) : endOfMonth(dates.at(-1) ?? from);
     const opening = openings.find((o) => o.party_id === p.id) ?? null;
-    const person: SalaryPerson = { kind: p.kind, ratePaise: Number(p.rate_paise ?? 0), from, to, ...mine, pfRates, opening };
+    // A fixed salary counts to the end of last month unless this month is asked for (see salaryCountsUntil).
+    const salaryUntil = p.kind === 'staff' ? salaryCountsUntil(today, thisMonth) : undefined;
+    const person: SalaryPerson = { kind: p.kind, ratePaise: Number(p.rate_paise ?? 0), from, to, salaryUntil, ...mine, pfRates, opening };
     return { ...p, person, money: mine.money, opening };
   });
 }
