@@ -6,6 +6,7 @@ import { requireProfile } from '@/lib/auth';
 import { rupeesToPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { todayInIndia } from '../entries/data';
+import { removeLine } from '@/lib/lines';
 
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const NUMBER = /^\d{1,3}(\.\d{1,2})?$/;
@@ -38,9 +39,9 @@ export async function addSalaryMoney(partyId: string, back: string, data: FormDa
 /** Takes off a money line typed by mistake. */
 export async function removeSalaryMoney(partyId: string, lineId: string, back: string): Promise<void> {
   await requireProfile('owner', 'office');
-  const { data, error } = await (await createClient()).from('salary_money').delete().eq('id', lineId).eq('party_id', partyId).select('id');
+  const refused = await removeLine('salary_money', lineId);
   revalidatePath('/salary', 'layout');
-  redirect(`/salary/${partyId}?${back}${data?.length ? '' : `&error=${error?.message.includes('paid together') ? 'paid_together' : 'not_removed'}`}#money`);
+  redirect(`/salary/${partyId}?${back}${refused ? `&error=${refused}` : ''}#money`);
 }
 
 /**

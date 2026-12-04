@@ -24,6 +24,7 @@ import { Help } from '@/components/help';
 import { ReportParts } from '@/components/report-parts';
 import { PrintSheet, type SheetData } from './print-sheet';
 import { SubmitButton } from '@/components/submit-button';
+import { canRemoveLine } from '@/lib/lines';
 
 interface UseRow extends Used {
   rate_paise: number | string | null;
@@ -70,7 +71,7 @@ interface OtherRow {
 
 type PersonRow = Pick<Person, 'id' | 'name' | 'kind'> & { site_id: string | null; rate_paise: number | null; is_operator?: boolean };
 
-const ERRORS = new Set(['not_removed']);
+const ERRORS = new Set(['not_removed', 'only_superadmin_remove', 'paid_together']);
 const sum = (rows: { amount_paise: number | string }[]) => rows.reduce((total, r) => total + Number(r.amount_paise), 0);
 
 /** "2026-10-18" moved by `days`. */
@@ -164,23 +165,23 @@ async function ReportBody({ profile, site, date, today, error: errorParam, mater
   const unitName = new Map((units ?? []).map((u) => [u.id as string, u.name as string]));
 
   const [{ data: used }, { data: bought }, { data: work }, { data: listed }, { data: siteStaff }, { data: marks }, { data: recent }, { data: away }, { data: other }, { data: mixes }, { data: noteRow }] = await Promise.all([
-    db.from('material_use').select('id, site_id, material_id, use_date, quantity, rate_paise, remark, mix_name, created_by')
+    db.from('material_use').select('id, site_id, material_id, use_date, quantity, rate_paise, remark, mix_name, created_by, created_at')
       .eq('site_id', site.id).lte('use_date', date).order('created_at').returns<UseRow[]>(),
     db.from('stock_in_rows').select('site_id, material_id, entry_date, quantity, amount_paise')
       .eq('site_id', site.id).lte('entry_date', date).returns<Bought[]>(),
-    db.from('work_done').select('id, activity, location, measurement, quantity, unit_id, rate_paise, amount_paise, created_by')
+    db.from('work_done').select('id, activity, location, measurement, quantity, unit_id, rate_paise, amount_paise, created_by, created_at')
       .eq('site_id', site.id).eq('work_date', date).order('created_at').returns<WorkRow[]>(),
     // Staff first, then workers, by name: the order of the site sheet.
     db.from('parties').select('id, name, kind, rate_paise, site_id, is_operator').in('kind', ['staff', 'worker']).eq('is_active', true)
       .order('kind', { ascending: false }).order('name').returns<PersonRow[]>(),
     // A supervisor cannot read staff in parties: they come with their salary from app_site_staff.
     office ? Promise.resolve({ data: null }) : db.rpc('app_site_staff'),
-    db.from('labour_day').select('id, party_id, present, half_day, ot_hours, day_pay_paise, amount_paise, created_by, staff:labour_day_staff(day_pay_paise, amount_paise)')
+    db.from('labour_day').select('id, party_id, present, half_day, ot_hours, day_pay_paise, amount_paise, created_by, created_at, staff:labour_day_staff(day_pay_paise, amount_paise)')
       .eq('site_id', site.id).eq('work_date', date).returns<(LabourRow & { staff: Pick<LabourRow, 'day_pay_paise' | 'amount_paise'> | null })[]>(),
     // Who works here: marked present at this site in the last two weeks. Anyone present at another site today is named.
     db.from('labour_day').select('party_id').eq('site_id', site.id).eq('present', true).gte('work_date', shiftDate(date, -14)).lte('work_date', date).returns<{ party_id: string }[]>(),
     db.rpc('app_present_elsewhere', { p_site: site.id, p_date: date }),
-    db.from('other_cost').select('id, description, cost_head, quantity, rate_paise, amount_paise, created_by, entry_id, on_bill')
+    db.from('other_cost').select('id, description, cost_head, quantity, rate_paise, amount_paise, created_by, created_at, entry_id, on_bill')
       .eq('site_id', site.id).eq('work_date', date).order('created_at').returns<OtherRow[]>(),
     db.from('mixes').select('id, name, unit:units(name), items:mix_items(material_id, quantity, position)').eq('is_active', true).order('name')
       .returns<{ id: string; name: string; unit: { name: string } | null; items: { material_id: string; quantity: number | string; position: number }[] }[]>(),
@@ -250,7 +251,7 @@ async function ReportBody({ profile, site, date, today, error: errorParam, mater
     items: [...x.items].sort((a, b) => a.position - b.position).filter((i) => offered.has(i.material_id))
       .map((i) => ({ materialId: i.material_id, quantity: Number(i.quantity) })),
   }));
-  const canRemove = (createdBy: string) => office || createdBy === profile.user_id;
+  const canRemove = (line: Parameters<typeof canRemoveLine>[1]) => canRemoveLine(profile, line);
   const remove = (table: 'material_use' | 'work_done' | 'labour_day' | 'other_cost', id: string) => (
     <form action={removeReportLine.bind(null, table, id, site.id, date)}>
       <SubmitButton className="btn ghost small icon-btn" aria-label={t('report.remove')}><Icon name="close" size={16} /></SubmitButton>
@@ -331,7 +332,7 @@ async function ReportBody({ profile, site, date, today, error: errorParam, mater
                       <td className="num s-meta">{QTY.format(Number(r.quantity))} {unitName.get(r.unit_id)}</td>
                       <td className="num s-meta" data-x>{showPaise(Number(r.rate_paise))}</td>
                       <td className="num s-amt">{showPaise(Number(r.amount_paise))}</td>
-                      <td className="s-x">{canRemove(r.created_by) && remove('work_done', r.id)}</td>
+                      <td className="s-x">{canRemove(r) && remove('work_done', r.id)}</td>
                     </tr>
                   ))}
                   {a.rows.length > 1 && (
@@ -404,7 +405,7 @@ async function ReportBody({ profile, site, date, today, error: errorParam, mater
                         {s ? `${QTY.format(s.left)} ${unitOf(r.material_id)}` : ''}
                       </td>
                       <td className="s-meta">{r.remark}</td>
-                      <td className="s-x">{canRemove(r.created_by) && remove('material_use', r.id)}</td>
+                      <td className="s-x">{canRemove(r) && remove('material_use', r.id)}</td>
                     </tr>
                   );
                 })}
@@ -466,7 +467,7 @@ async function ReportBody({ profile, site, date, today, error: errorParam, mater
                       <td className={Number(r.ot_hours) > 0 ? 'num s-meta' : 'num s-hide'}>{Number(r.ot_hours) > 0 ? t('report.labour.otHours', { n: Number(r.ot_hours) }) : '–'}</td>
                       <td className="num s-hide">{r.present ? showPaise(Number(r.day_pay_paise)) : '–'}</td>
                       <td className="num s-amt">{showPaise(Number(r.amount_paise))}</td>
-                      <td className="s-x">{canRemove(r.created_by) && remove('labour_day', r.id)}</td>
+                      <td className="s-x">{canRemove(r) && remove('labour_day', r.id)}</td>
                     </tr>
                   );
                 })}
@@ -533,7 +534,7 @@ async function ReportBody({ profile, site, date, today, error: errorParam, mater
                     <td className="num s-meta">{QTY.format(Number(r.quantity))}</td>
                     <td className="num s-meta" data-x>{showPaise(Number(r.rate_paise))}</td>
                     <td className="num s-amt">{showPaise(Number(r.amount_paise))}</td>
-                    <td className="s-x">{canRemove(r.created_by) && remove('other_cost', r.id)}</td>
+                    <td className="s-x">{canRemove(r) && remove('other_cost', r.id)}</td>
                   </tr>
                 ))}
               </tbody>

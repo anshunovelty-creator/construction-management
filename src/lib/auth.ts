@@ -11,6 +11,8 @@ export interface Profile {
   full_name: string;
   role: AppRole;
   is_active: boolean;
+  /** An owner-level login used by the admin only to delete and change entries and to use the Recycle bin (2026-12-04). */
+  is_superadmin: boolean;
 }
 
 /** The signed-in user's profile, or null when signed out or deactivated. One lookup per request. */
@@ -79,5 +81,12 @@ export async function requireProfile(...roles: AppRole[]): Promise<Profile> {
   if (!profile) redirect('/login');
   if (profile.role === 'labour' && !roles.includes('labour')) redirect('/labour');
   if (roles.length > 0 && !roles.includes(profile.role)) redirect('/');
+  return profile;
+}
+
+/** The super-admin alone (owner decision 2026-12-04): deleting and changing entries, and the Recycle bin. */
+export async function requireSuperadmin(): Promise<Profile> {
+  const profile = await requireProfile('owner');
+  if (!profile.is_superadmin) redirect('/');
   return profile;
 }

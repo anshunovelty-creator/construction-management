@@ -6,6 +6,7 @@ import { requireProfile } from '@/lib/auth';
 import { quantityToMilli } from '@/lib/ledger/bill-items';
 import { rupeesToPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
+import { removeLine } from '@/lib/lines';
 
 /** Stock arrives on the Stock page; assets on the Assets page. Both are kept in stock_in, by the material's kind. */
 type Page = '/stock' | '/assets';
@@ -44,8 +45,8 @@ export async function addArrival(page: Page, data: FormData): Promise<void> {
 /** Takes a line typed wrong off: the office any time, a supervisor their own line on the day it was typed. */
 export async function removeArrival(page: Page, id: string): Promise<void> {
   await requireProfile();
-  const { data, error } = await (await createClient()).from('stock_in').delete().eq('id', id).select('id');
-  if (error || !data?.length) back(page, 'not_removed');
+  const refused = await removeLine('stock_in', id);
+  if (refused) back(page, refused);
   revalidatePath('/', 'layout');
   back(page);
 }

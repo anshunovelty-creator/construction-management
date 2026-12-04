@@ -83,7 +83,7 @@ export default async function MixesPage({ searchParams }: { searchParams: Promis
           name: editing.name, unitId: editing.unit_id ?? '', isActive: editing.is_active,
           lines: items(editing).map((x) => ({ materialId: x.material_id, quantity: String(Number(x.quantity)) })),
         }} />
-      {editing && profile.role === 'owner' && (
+      {editing && profile.is_superadmin && (
         <details className="cancel card delete-box mt-6">
           <summary>{t('mixes.delete.title')}</summary>
           <p className="hint">{t('mixes.delete.warning')}</p>

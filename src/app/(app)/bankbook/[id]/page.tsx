@@ -15,6 +15,8 @@ import { postMoney } from '../../entries/actions';
 import { loadNames, showDate, todayInIndia } from '../../entries/data';
 import { showMonth } from '../../labour/data';
 import { lineName, loadAccounts, type BankMatch, type MoneyRow } from '../data';
+import { EntryMenu } from '@/components/entry-menu';
+import { CHANGEABLE } from '@/lib/delete';
 
 /** One bank or cash account's bankbook: a month of entries, each with the balance after it. ?month=2026-11 */
 export default async function BankbookPage({ params, searchParams }: {
@@ -153,7 +155,8 @@ export default async function BankbookPage({ params, searchParams }: {
                   {r.reference && <span className="muted"> · {r.reference}</span>}
                   {r.narration && r.entry_type !== 'opening' && <span className="ledger-note">{r.narration}</span>}
                 </td>
-                <td className="nowrap"><ListLink href={`/entries/${r.entry_id}`} className="serial underline">{r.serial}</ListLink></td>
+                <td className="nowrap"><ListLink href={`/entries/${r.entry_id}`} className="serial underline">{r.serial}</ListLink>
+                  {profile.is_superadmin && r.entry_type !== 'opening' && <EntryMenu id={r.entry_id} serial={r.serial} changeable={CHANGEABLE.has(r.entry_type)} />}</td>
                 {bank && <td>{r.entry_type !== 'opening' && (r.cleared_on ? <span className="muted nowrap">{showDate(r.cleared_on)}</span> : <span className="pill partPaid">{t('match.notYet')}</span>)}</td>}
                 <td className="num plus">{r.amount > 0 && r.entry_type !== 'opening' ? showPaise(r.amount) : ''}</td>
                 <td className="num minus">{r.amount < 0 && r.entry_type !== 'opening' ? showPaise(-r.amount) : ''}</td>

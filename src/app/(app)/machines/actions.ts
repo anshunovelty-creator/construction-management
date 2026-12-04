@@ -11,6 +11,7 @@ import { moveToBin } from '@/lib/bin';
 import { createClient } from '@/lib/supabase/server';
 import { todayInIndia } from '../entries/data';
 import { payAccount } from '../pay/data';
+import { removeLine } from '@/lib/lines';
 
 const text = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
 
@@ -132,8 +133,8 @@ export async function deleteMachine(id: string, data: FormData): Promise<void> {
 /** Takes a wrong service line off, so it can be typed again. The change log keeps it. */
 export async function removeService(machineId: string, id: string): Promise<void> {
   await requireProfile('owner', 'office');
-  const { data, error } = await (await createClient()).from('machine_services').delete().eq('id', id).select('id');
-  if (error || !data?.length) redirect(`/machines/${machineId}?error=not_removed`);
+  const refused = await removeLine('machine_services', id);
+  if (refused) redirect(`/machines/${machineId}?error=${refused}`);
   revalidatePath('/machines', 'layout');
   redirect(`/machines/${machineId}`);
 }

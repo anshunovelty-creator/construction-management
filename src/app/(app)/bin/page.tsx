@@ -1,7 +1,7 @@
 import { ListLink as Link } from '@/components/list-link';
 import { getTranslations } from 'next-intl/server';
 import { Icon } from '@/components/icons';
-import { requireProfile } from '@/lib/auth';
+import { requireSuperadmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { loadNames, showMoment } from '../entries/data';
 import { purgeItem, restoreItem } from './actions';
@@ -21,7 +21,7 @@ const KEPT_DAYS = 30;
 
 /** Recycle bin: what was deleted in the last 30 days, who deleted it, and a button to put it back. Owner only. */
 export default async function BinPage({ searchParams }: { searchParams: Promise<{ restored?: string; purged?: string; error?: string }> }) {
-  await requireProfile('owner');
+  await requireSuperadmin();
   const [{ restored, purged, error }, t, db] = await Promise.all([searchParams, getTranslations(), createClient()]);
   const [{ data: items }, names] = await Promise.all([
     db.from('recycle_bin').select('id, kind, name, deleted_by, deleted_at').order('deleted_at', { ascending: false }).returns<BinRow[]>(),

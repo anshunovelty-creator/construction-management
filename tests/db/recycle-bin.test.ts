@@ -18,7 +18,7 @@ beforeEach(async () => {
   seed = await seedBasics(db);
   office = await createUser(db, 'office', 'Office');
   labour = await createUser(db, 'labour', 'Labour Clerk');
-  OWNER = await createUser(db, 'owner', 'Owner');
+  OWNER = await createUser(db, 'owner', 'Owner', { superadmin: true });
 });
 
 const binDelete = (user: string, kind: string, id: string) =>
@@ -64,14 +64,27 @@ it('never deletes a firm, and lets only the owner delete Setup records', async (
   await expect(binDelete(office, 'sites', site)).rejects.toThrow('not_allowed');
 });
 
-it('lets the office or labour login delete a labour worker only while no month is saved', async () => {
+it('lets the super-admin delete a labour worker only while no month is saved, and no other login', async () => {
   const worker = (await db.query<{ id: string }>(
     `insert into labour_workers (name, kind, joined_on) values ('Test Raju', 'worker', '2026-11-01') returning id`)).rows[0]!.id;
   await db.query(`insert into labour_months (worker_id, month, present_days) values ($1, '2026-11-01', 5)`, [worker]);
-  await expect(binDelete(labour, 'labour-workers', worker)).rejects.toThrow('has_months');
+  await expect(binDelete(OWNER, 'labour-workers', worker)).rejects.toThrow('has_months');
   await db.query(`delete from labour_months`);
-  await binDelete(labour, 'labour-workers', worker);
-  expect((await bin())[0]).toMatchObject({ name: 'Test Raju', deleted_by: labour });
+  await expect(binDelete(labour, 'labour-workers', worker)).rejects.toThrow('not_allowed');
+  await expect(binDelete(office, 'labour-workers', worker)).rejects.toThrow('not_allowed');
+  await binDelete(OWNER, 'labour-workers', worker);
+  expect((await bin())[0]).toMatchObject({ name: 'Test Raju', deleted_by: OWNER });
+});
+
+it('keeps deleting, restoring and emptying the bin from an owner who is not the super-admin (2026-12-04)', async () => {
+  const owner = await createUser(db, 'owner', 'Plain Owner');
+  const site = (await db.query<{ id: string }>(`insert into sites (name) values ('Demo Site') returning id`)).rows[0]!.id;
+  await expect(binDelete(owner, 'sites', site)).rejects.toThrow('not_allowed');
+  await binDelete(OWNER, 'sites', site);
+  const kept = (await bin())[0]!.id;
+  await expect(asUser(db, owner, (tx) => tx.query(`select app_bin_restore($1)`, [kept]))).rejects.toThrow('not_allowed');
+  await expect(asUser(db, owner, (tx) => tx.query(`select app_bin_purge($1)`, [kept]))).rejects.toThrow('not_allowed');
+  expect(await bin()).toHaveLength(1);
 });
 
 it('shows the bin to the owner only', async () => {

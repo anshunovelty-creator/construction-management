@@ -82,7 +82,8 @@ it('shows a supervisor what staff cost the site a day, but keeps staff out of th
     expect((await tx.query(`select day_pay_paise::int, amount_paise::int from labour_day_staff`)).rows).toEqual([{ day_pay_paise: 100000, amount_paise: 100000 }]);
   });
   // Taken off by the supervisor the same day, its pay goes with it.
-  await asUser(db, ramesh, (tx) => tx.query(`delete from labour_day where party_id = $1`, [sunil]));
+  const { rows: [day] } = await db.query<{ id: string }>(`select id from labour_day where party_id = $1`, [sunil]);
+  await asUser(db, ramesh, (tx) => tx.query(`select app_remove_line('labour_day', $1)`, [day!.id]));
   expect((await db.query(`select * from labour_day_staff`)).rows).toEqual([]);
 });
 

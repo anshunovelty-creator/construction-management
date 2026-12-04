@@ -12,6 +12,8 @@ import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { LedgerShare, type LedgerPdfData } from '@/components/ledger-share';
 import { Icon } from '@/components/icons';
 import { ListLink as Link } from '@/components/list-link';
+import { EntryMenu } from '@/components/entry-menu';
+import { CHANGEABLE } from '@/lib/delete';
 
 interface Line {
   entry_id: string;
@@ -58,7 +60,7 @@ function monthOf(date: string, shift = 0): { from: string; to: string } {
  * ?of=party:<id> or site:<id>, &from, &to.
  */
 export default async function LedgerPage({ searchParams }: { searchParams: Promise<{ of?: string; from?: string; to?: string }> }) {
-  await requireProfile('owner', 'office');
+  const { is_superadmin: superadmin } = await requireProfile('owner', 'office');
   const params = await searchParams;
   const of = params.of ?? '';
   // Every transaction, like a full statement, unless dates are given.
@@ -141,7 +143,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
         <p className="card empty">{of ? t('ledger.notFound') : t('ledger.hint')}</p>
       ) : (
         <Suspense key={`${of}/${from}/${to}`} fallback={<div className="skeleton" role="status" aria-label={t('common.loading')}><span className="sk sk-table" /></div>}>
-          <Statement firm={firm} id={id} party={party} site={site} subject={subject} from={from} to={to} names={names} />
+          <Statement firm={firm} id={id} party={party} site={site} subject={subject} from={from} to={to} names={names} superadmin={superadmin} />
         </Suspense>
       )}
     </>
@@ -149,7 +151,8 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
 }
 
 /** The statement itself: its rows, opening, totals and closing. Streamed in under the picker. */
-async function Statement({ firm, id, party, site, subject, from, to, names: loading }: {
+async function Statement({ firm, id, party, site, subject, from, to, names: loading, superadmin }: {
+  superadmin: boolean;
   firm: { id: string; name: string };
   id: string;
   party?: { kind: string };
@@ -333,6 +336,7 @@ async function Statement({ firm, id, party, site, subject, from, to, names: load
                       <ListLink href={`/entries/${r.entry_id}`} className="underline">
                         {r.reference || <span className="serial muted">{r.serial}</span>}
                       </ListLink>
+                      {superadmin && <EntryMenu id={r.entry_id} serial={r.serial} changeable={CHANGEABLE.has(r.entry_type)} />}
                     </td>
                     <td className="num">{r.debit ? showPaise(r.debit) : ''}</td>
                     <td className="num">{r.credit ? showPaise(r.credit) : ''}</td>

@@ -14,6 +14,7 @@ import { holdings } from './held';
 import { SubmitButton } from '@/components/submit-button';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { BarFigure } from '@/app/(app)/party/shared';
+import { canRemoveLine } from '@/lib/lines';
 
 interface MoveRow {
   id: string;
@@ -32,13 +33,12 @@ interface MoveRow {
  */
 export default async function AssetsPage({ searchParams }: { searchParams: Promise<{ tab?: string; error?: string }> }) {
   const profile = await requireProfile();
-  const office = profile.role !== 'supervisor';
   const { tab = 'now', error } = await searchParams;
   const t = await getTranslations();
   const db = await createClient();
   const [{ data: bought }, { data: moves }, { data: units }, { data: materials }, { data: sites }, names] = await Promise.all([
     db.from('asset_in_rows').select('*').order('entry_date', { ascending: false }).returns<ArrivalRow[]>(),
-    db.from('asset_moves').select('id, material_id, from_site_id, to_site_id, quantity, move_date, note, created_by')
+    db.from('asset_moves').select('id, material_id, from_site_id, to_site_id, quantity, move_date, note, created_by, created_at')
       .order('move_date', { ascending: false }).order('created_at', { ascending: false }).returns<MoveRow[]>(),
     db.from('units').select('id, name').eq('is_active', true).order('name'),
     db.from('materials').select('id, name, is_active, item_kind, unit:units(name)').order('name')
@@ -120,7 +120,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
               .map((m) => ({ value: m.id, label: m.unit ? `${m.name} (${m.unit.name})` : m.name }))}
             units={(units ?? []).map((u) => ({ value: u.id as string, label: u.name as string }))} sites={siteChoices}
             materialName={(id) => material.get(id)?.name ?? ''} unitOf={(id) => material.get(id)?.unit?.name ?? ''}
-            siteName={(id) => names.sites.get(id) ?? ''} canRemove={(by) => office || by === profile.user_id} />
+            siteName={(id) => names.sites.get(id) ?? ''} canRemove={(line) => canRemoveLine(profile, line)} />
         ) },
         { key: 'moves', label: t('assets.tabMoves'), count: moveRows.length, panel: (
           <>
@@ -178,7 +178,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
                         <td>{names.sites.get(m.to_site_id)}</td>
                         <td>{m.note}</td>
                         <td>
-                          {(office || m.created_by === profile.user_id) && (
+                          {canRemoveLine(profile, m) && (
                             <form action={removeMove.bind(null, m.id)}>
                               <SubmitButton className="btn ghost small icon-btn" aria-label={t('assets.remove')}>
                                 <Icon name="close" size={16} />

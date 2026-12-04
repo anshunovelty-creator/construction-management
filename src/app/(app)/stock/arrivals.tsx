@@ -19,6 +19,7 @@ export interface ArrivalRow {
   amount_paise: number | string | null;
   note: string;
   created_by: string;
+  created_at: string;
 }
 
 type Choice = { value: string; label: string };
@@ -38,7 +39,7 @@ export function Arrivals({ page, rows, materials, units, sites, materialName, un
   unitOf: (id: string) => string;
   siteName: (id: string) => string;
   /** The office removes any line; a supervisor their own (the database also keeps it to the same day). */
-  canRemove: (createdBy: string) => boolean;
+  canRemove: (line: { created_by: string; created_at: string }) => boolean;
   t: Awaited<ReturnType<typeof getTranslations>>;
 }) {
   const today = todayInIndia();
@@ -105,7 +106,7 @@ export function Arrivals({ page, rows, materials, units, sites, materialName, un
                   <td className="num">{r.amount_paise === null ? <span className="muted">–</span> : showPaise(Number(r.amount_paise))}</td>
                   <td>{r.note}</td>
                   <td>
-                    {canRemove(r.created_by) && (
+                    {canRemove(r) && (
                       <form action={removeArrival.bind(null, page, r.id)}>
                         <SubmitButton className="btn ghost small icon-btn" aria-label={t('arrivals.remove')}>
                           <Icon name="close" size={16} />

@@ -193,8 +193,13 @@ describe('office staff', () => {
     await asUser(db, owner, (tx) => tx.query('select app_verify_entry($1)', [bill.id]));
     await expect(
       asUser(db, office, (tx) => tx.query('select app_reverse_entry($1, $2)', [bill.id, 'wrong amount'])),
-    ).rejects.toThrow('only the owner can change it');
-    await asUser(db, owner, (tx) => tx.query('select app_reverse_entry($1, $2)', [bill.id, 'wrong amount']));
+    ).rejects.toThrow('only the super-admin');
+    // Deleting an entry is the super-admin's alone (owner decision 2026-12-04), not a plain owner's.
+    await expect(
+      asUser(db, owner, (tx) => tx.query('select app_reverse_entry($1, $2)', [bill.id, 'wrong amount'])),
+    ).rejects.toThrow('only the super-admin');
+    const admin = await createUser(db, 'owner', 'Admin', { superadmin: true });
+    await asUser(db, admin, (tx) => tx.query('select app_reverse_entry($1, $2)', [bill.id, 'wrong amount']));
   });
 
   it('leave locked books to the owner', async () => {

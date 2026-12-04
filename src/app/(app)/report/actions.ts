@@ -16,6 +16,7 @@ import { todayInIndia } from '../entries/data';
 import { payAccount } from '../pay/data';
 import { dayAmount, dayPay, otCenti } from '@/lib/wages';
 import { amountPaise, measurementText, quantityMilli, type Measure } from '@/lib/work';
+import { removeLine } from '@/lib/lines';
 
 const TABLES = ['material_use', 'work_done', 'labour_day', 'other_cost'] as const;
 type Table = (typeof TABLES)[number];
@@ -260,14 +261,14 @@ export async function addWorkDone(siteId: string, date: string, _state: WorkStat
   return { saved: Date.now() };
 }
 
-/** Takes a wrong line off the report; the database allows it for the office, or its supervisor on the same day. */
+/** Takes a wrong line off the report: whoever typed it, that day, if unpaid; the super-admin any time (to the Recycle bin). */
 export async function removeReportLine(table: Table, id: string, siteId: string, date: string): Promise<void> {
   await requireProfile('owner', 'office', 'supervisor');
   const back = (error?: string): never =>
     redirect(`/report?site=${siteId}&date=${date}${error ? `&error=${encodeURIComponent(error)}` : ''}`);
   if (!TABLES.includes(table)) back('not_removed');
-  const { data, error } = await (await createClient()).from(table).delete().eq('id', id).select('id');
-  if (error || !data?.length) back(error?.message ?? 'not_removed');
+  const refused = await removeLine(table, id);
+  if (refused) back(refused);
   revalidatePath('/report');
   revalidatePath('/stock');
   revalidatePath('/salary', 'layout');

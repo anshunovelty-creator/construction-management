@@ -11,6 +11,8 @@ import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { loadNames, showDate, showMoment } from './data';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { EntryMenu } from '@/components/entry-menu';
+import { CHANGEABLE } from '@/lib/delete';
 
 interface Row {
   id: string;
@@ -43,8 +45,9 @@ export default async function DayBookPage({ searchParams }: { searchParams: Prom
   const params = await searchParams;
   const date = params.date && DATE.test(params.date) ? params.date : undefined;
   const site = params.site && UUID.test(params.site) ? params.site : undefined;
-  const showCancelled = params.cancelled === '1';
   const profile = await requireProfile();
+  // Deleted entries (cancelled ones and what cancels them) are the super-admin's to see again (2026-12-04).
+  const showCancelled = params.cancelled === '1' && profile.is_superadmin;
   const working = await getWorkingFirm();
   const firm = working?.firm.id;
   const db = await createClient();
@@ -148,7 +151,7 @@ export default async function DayBookPage({ searchParams }: { searchParams: Prom
 
       <div className="filters">
         <span className="muted">{t('daybook.count', { count: rows.length })}</span>
-        {hidden > 0 && (
+        {hidden > 0 && profile.is_superadmin && (
           <Link href={cancelledLink(!showCancelled)} className="chip">
             {t(showCancelled ? 'daybook.hideCancelled' : 'daybook.showCancelled', { count: hidden })}
           </Link>
@@ -180,6 +183,7 @@ export default async function DayBookPage({ searchParams }: { searchParams: Prom
                         <ListLink href={`/entries/${r.id}`} className="underline"><b>{(r.party_id && names.parties.get(r.party_id)) || t(`entryTypes.${r.entry_type}.title`)}</b></ListLink>
                         {commonIds.has(r.id) && <span className="pill common" title={t('firm.commonHint')}>{t('firm.common')}</span>}
                         {status && <span className={`pill ${status}`}>{t(`entries.status.${status}`)}</span>}
+                        {profile.is_superadmin && !status && <EntryMenu id={r.id} serial={r.serial} changeable={CHANGEABLE.has(r.entry_type)} />}
                         <span className="muted block">
                           {[r.party_id && t(`entryTypes.${r.entry_type}.title`), r.narration, r.serial].filter(Boolean).join(' · ')}
                         </span>

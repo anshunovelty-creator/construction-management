@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import type { Choices, FormAction, FormState } from '@/components/form';
 import { Icon } from '@/components/icons';
+import { ChangeConfirm } from '@/components/change-confirm';
 import { SearchSelect } from '@/components/search-select';
 import { percentOf, rupeesToPaise, showPaise } from '@/lib/money';
 import { rupeesInWords } from '@/lib/words';
@@ -23,7 +24,7 @@ type Side = 'client' | 'vendor';
  * and what is left to pay. A client's bill (we bill them; they cut TDS, retention, deposit) or a party's bill (they
  * bill us; we keep back TDS). Every amount here is only a preview, worked out again on save.
  */
-export function BillSheet({ side, action, party, partyNote, firm, choices, today, defaults = {} }: {
+export function BillSheet({ side, action, party, partyNote, firm, choices, today, defaults = {}, confirmChange }: {
   side: Side;
   action: FormAction;
   /** The client or party the bill is with; left out, the bill has a box to pick them (Add an entry). */
@@ -35,15 +36,17 @@ export function BillSheet({ side, action, party, partyNote, firm, choices, today
   today: string;
   /** Starting values, e.g. the last bill's site. */
   defaults?: Record<string, string>;
+  /** Changing a bill: its number, typed again with a reason before the save (ChangeConfirm). */
+  confirmChange?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {} as FormState);
   // After a save the next bill starts afresh; after an error it keeps what was typed.
   return <Sheet key={JSON.stringify([state.values ?? null, state.saved ?? null])} side={side} state={state}
     formAction={formAction} pending={pending} party={party} partyNote={partyNote} firm={firm} choices={choices}
-    today={today} defaults={defaults} />;
+    today={today} defaults={defaults} confirmChange={confirmChange} />;
 }
 
-function Sheet({ side, state, formAction, pending, party, partyNote, firm, choices, today, defaults }: {
+function Sheet({ side, state, formAction, pending, party, partyNote, firm, choices, today, defaults, confirmChange }: {
   side: Side;
   state: FormState;
   formAction: (data: FormData) => void;
@@ -54,6 +57,7 @@ function Sheet({ side, state, formAction, pending, party, partyNote, firm, choic
   choices: Choices;
   today: string;
   defaults: Record<string, string>;
+  confirmChange?: string;
 }) {
   const t = useTranslations();
   /** The vendor's wording where it differs, the client's otherwise. */
@@ -69,7 +73,9 @@ function Sheet({ side, state, formAction, pending, party, partyNote, firm, choic
   const [amount, setAmount] = useState(value('amount'));
   const gstRates = choices.gstRates ?? [];
   // A new bill starts at 18% GST, as most bills are; "No GST" is one pick away.
-  const [gstRate, setGstRate] = useState(state.values ? value('gst_rate') : (gstRates.find((r) => r.value === '1800')?.value ?? ''));
+  // A bill being changed starts at its own rate (its `defaults`), "No GST" included.
+  const [gstRate, setGstRate] = useState(state.values || 'gst_rate' in defaults ? value('gst_rate')
+    : (gstRates.find((r) => r.value === '1800')?.value ?? ''));
   const tdsRates = choices.tdsRates ?? [];
   const sites = choices.sites ?? [];
 
@@ -199,6 +205,7 @@ function Sheet({ side, state, formAction, pending, party, partyNote, firm, choic
         </div>
       </div>
 
+      {confirmChange && <ChangeConfirm serial={confirmChange} values={state.values} />}
       {state.errors?._form && (
         <p role="alert" className="error form-error">
           {t(`errors.${state.errors._form}`)}{state.detail ? ` (${state.detail})` : ''}

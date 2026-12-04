@@ -99,6 +99,10 @@ export async function updateUser(userId: string, _state: FormState, data: FormDa
   }
 
   const db = await createClient();
+  // Only a super-admin changes a super-admin (the database refuses the rest too); the password is changed outside the
+  // database, so it is refused here, before anything is saved.
+  const { data: target } = await db.from('profiles').select('is_superadmin').eq('user_id', userId).maybeSingle<{ is_superadmin: boolean }>();
+  if (target?.is_superadmin && !owner.is_superadmin) return { errors: { _form: 'not_allowed' }, values };
   const { error } = await db
     .from('profiles')
     .update({ full_name: user.full_name, role: user.role, is_active: user.is_active })

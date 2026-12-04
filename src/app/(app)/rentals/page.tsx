@@ -15,6 +15,7 @@ import { addRental, removeRental, updateRental } from './actions';
 import { SubmitButton } from '@/components/submit-button';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { BarFigure } from '@/app/(app)/party/shared';
+import { canRemoveLine } from '@/lib/lines';
 
 interface RentalRow {
   id: string;
@@ -47,7 +48,7 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
   const db = await createClient();
   const today = todayInIndia();
   const [{ data }, names, choices, { data: mySites }] = await Promise.all([
-    db.from('rentals').select('id, site_id, vendor_id, item, quantity, rate_paise, rented_on, returned_on, bill_no, created_by')
+    db.from('rentals').select('id, site_id, vendor_id, item, quantity, rate_paise, rented_on, returned_on, bill_no, created_by, created_at')
       .order('rented_on', { ascending: false }).order('created_at', { ascending: false }).returns<RentalRow[]>(),
     loadNames(db),
     loadChoices(db, FIELDS),
@@ -116,7 +117,7 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
                     <SubmitButton className="btn">{t('rentals.save')}</SubmitButton>
                   </form>
                 </details>
-                {(office || r.created_by === profile.user_id) && (
+                {canRemoveLine(profile, r) && (
                   <form action={removeRental.bind(null, r.id)}>
                     <SubmitButton className="btn ghost small icon-btn" aria-label={t('rentals.remove', { item: r.item })}>
                       <Icon name="close" size={16} />

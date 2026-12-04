@@ -22,7 +22,7 @@ export default async function EditMachinePage({ params, searchParams }: { params
       <h1>{t('machines.changeOf', { name: machine.name })}</h1>
       {error && <p className="banner bad">{t(`machines.errors.${error}`)}</p>}
       <MachineForm action={saveMachine.bind(null, id)} machine={machine} t={t} />
-      {profile.role === 'owner' && (
+      {profile.is_superadmin && (
         <DeleteBox action={deleteMachine.bind(null, id)} name={machine.name} title={t('machines.delete.title')} warning={t('machines.delete.warning')}
           typeLabel={t('masters.delete.typeName', { name: machine.name })} confirmLabel={t('masters.delete.confirm', { name: machine.name })} />
       )}

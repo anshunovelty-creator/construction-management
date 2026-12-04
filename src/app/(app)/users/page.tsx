@@ -36,7 +36,7 @@ export default async function UsersPage() {
               <tr key={user.user_id}>
                 <td>{user.full_name}</td>
                 <td>{user.email}</td>
-                <td>{t(`options.role.${user.role}`)}</td>
+                <td>{user.is_superadmin ? t('options.role.superadmin') : t(`options.role.${user.role}`)}</td>
                 <td>{t(user.is_active ? 'common.yes' : 'common.no')}</td>
                 <td>
                   <ListLink href={`/users/${user.user_id}`} className="underline">

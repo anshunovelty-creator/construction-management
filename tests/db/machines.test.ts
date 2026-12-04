@@ -29,7 +29,10 @@ it('lets the office keep machines and their services, due every 500 hours unless
     expect(machine.service_every_hours).toBe(500);
     const { rows } = await tx.query<{ id: string }>(
       `insert into machine_services (machine_id, service_date, running_hours, cost_paise) values ($1, '2026-10-01', 1500.5, 1250000) returning id`, [machine.id]);
-    expect((await tx.query(`delete from machine_services where id = $1`, [rows[0]!.id])).affectedRows).toBe(1);
+    // Taken off the same day by whoever typed it, through app_remove_line (straight removal is closed).
+    expect((await tx.query(`delete from machine_services where id = $1`, [rows[0]!.id])).affectedRows).toBe(0);
+    await tx.query(`select app_remove_line('machine_services', $1)`, [rows[0]!.id]);
+    expect((await tx.query(`select 1 from machine_services where id = $1`, [rows[0]!.id])).rows).toEqual([]);
   });
 });
 

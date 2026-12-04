@@ -7,6 +7,7 @@ import { requireProfile } from '@/lib/auth';
 import { quantityToMilli } from '@/lib/ledger/bill-items';
 import { rupeesToPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
+import { removeLine } from '@/lib/lines';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -52,10 +53,10 @@ export async function updateRental(id: string, data: FormData): Promise<void> {
   revalidatePath('/rentals');
 }
 
-/** Takes off a line typed wrong; the database allows it for the office, or whoever added it on the same day. */
+/** Takes off a line typed wrong: whoever added it, that day; the super-admin any time (to the Recycle bin). */
 export async function removeRental(id: string): Promise<void> {
   await requireProfile('owner', 'office', 'supervisor');
-  const { data, error } = await (await createClient()).from('rentals').delete().eq('id', id).select('id');
-  if (error || !data?.length) redirect('/rentals?error=not_removed');
+  const refused = await removeLine('rentals', id);
+  if (refused) redirect(`/rentals?error=${refused}`);
   revalidatePath('/rentals');
 }

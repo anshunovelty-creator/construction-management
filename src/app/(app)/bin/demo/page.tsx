@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { requireProfile } from '@/lib/auth';
+import { requireSuperadmin } from '@/lib/auth';
 import type { BinKind } from '@/lib/bin';
 import { createClient } from '@/lib/supabase/server';
 import { clearDemo } from '../actions';
@@ -15,7 +15,7 @@ const DEMO = /\b(test|demo)\b/i;
  * recycle bin together. Firms are never in it. Ledger entries are never deleted, so a demo account with entries stays.
  */
 export default async function DemoDataPage() {
-  await requireProfile('owner');
+  await requireSuperadmin();
   const [t, db] = await Promise.all([getTranslations(), createClient()]);
   const named = (table: string, extra = '') => db.from(table).select(`id, name${extra}`).or('name.ilike.%test%,name.ilike.%demo%');
   const results = await Promise.all([

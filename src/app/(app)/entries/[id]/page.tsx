@@ -12,7 +12,8 @@ import { cancelEntry, sortOut } from '../actions';
 import { loadNames, showDate, showMoment, todayInIndia } from '../data';
 import { BackLink } from '@/components/back-link';
 import { Icon } from '@/components/icons';
-import { SubmitButton } from '@/components/submit-button';
+import { DeleteBox } from '@/components/delete-box';
+import { CHANGEABLE } from '@/lib/delete';
 
 interface Entry {
   id: string;
@@ -54,7 +55,7 @@ export default async function EntryPage({
   const [{ id }, { saved, error }] = await Promise.all([params, searchParams]);
   const db = await createClient();
   // Everything is asked for by the id in the link, so it all loads in one go (the rules still show each person only theirs).
-  const [profile, { data: entry }, { data: lines }, { data: items }, { data: tds }, { data: status }, { data: events }, { data: reversal }, names, t] = await Promise.all([
+  const [profile, { data: entry }, { data: lines }, { data: items }, { data: tds }, { data: status }, { data: events }, { data: reversal }, { count: ticks }, names, t] = await Promise.all([
     requireProfile(),
     db.from('entries').select('*').eq('id', id).maybeSingle<Entry>(),
     db.from('entry_lines').select('*').eq('entry_id', id).order('line_no').returns<LineRow[]>(),
@@ -64,6 +65,7 @@ export default async function EntryPage({
     db.from('entry_status').select('status').eq('entry_id', id).maybeSingle<{ status: string }>(),
     db.from('entry_events').select('kind, actor, reason, created_at').eq('entry_id', id).order('id'),
     db.from('entries').select('id, serial').eq('reverses_entry_id', id).maybeSingle(),
+    db.from('bank_ticks').select('entry_id', { count: 'exact', head: true }).eq('entry_id', id),
     loadNames(db),
     getTranslations(),
   ]);
@@ -73,6 +75,8 @@ export default async function EntryPage({
   // Entries are no longer checked. Ones checked before that stay owner-only to cancel (the database enforces it too).
   const canCancel = state === 'unverified' || (state === 'verified' && profile.role === 'owner');
   const date = showDate(entry.entry_date);
+  // Every firm whose books the entry is in (an entry between our firms is in two).
+  const firmNames = [...new Set((lines ?? []).map((l) => l.firm_id).filter(Boolean))].map((f) => names.firms.get(f!) ?? '?').join(', ');
   const money = (lines ?? []).find((l) => l.account === 'money');
   // Money not yet known is sorted out here: the entry that takes its place keeps the account, amount and date.
   const office = profile.role === 'owner' || profile.role === 'office';
@@ -92,7 +96,7 @@ export default async function EntryPage({
       )}
       {error && (
         <p className="banner bad" role="alert">
-          {error === 'reason_required' ? t('errors.reason_required') : error}
+          {t.has(`errors.${error}`) ? t(`errors.${error}`) : error}
         </p>
       )}
       <article className="card story-card">
@@ -177,22 +181,21 @@ export default async function EntryPage({
           </div>
         )}
 
-        {canCancel && (
-          <div className="actions">
-            <details className="cancel">
-              <summary>{t('entries.cancelTitle')}</summary>
-              <form action={cancelEntry.bind(null, id)} className="form">
-                <div className="field">
-                  <label htmlFor="reason">{t('entries.reason')}</label>
-                  <input id="reason" name="reason" required />
-                </div>
-                <div className="row-buttons">
-                  <SubmitButton className="btn ghost">{t('entries.cancel')}</SubmitButton>
-                </div>
-                <p className="hint">{t('entries.cancelHint')}</p>
-              </form>
-            </details>
-          </div>
+        {/* Deleting is the super-admin's alone (owner decision 2026-12-04). Underneath, the exact opposite is posted on the
+            same date, so the entry counts nowhere (GST, TDS, balances) and drops out of every list; the history stays. */}
+        {profile.is_superadmin && (state === 'unverified' || state === 'verified') && CHANGEABLE.has(entry.entry_type) && (
+          <p className="mt-6">
+            <Link href={`/entries/${id}/change`} className="btn ghost"><Icon name="arrowRight" /> {t('entries.change.button')}</Link>
+          </p>
+        )}
+        {profile.is_superadmin && (state === 'unverified' || state === 'verified') && (
+          <DeleteBox action={cancelEntry.bind(null, id, null)} name={entry.serial}
+            title={t('entries.deleteTitle')}
+            warning={t('entries.deleteWarning', { serial: entry.serial, firms: firmNames })}
+            reasonLabel={t('entries.reason')}
+            typeLabel={t('entries.deleteType', { serial: entry.serial })}
+            confirmLabel={t('entries.delete', { serial: entry.serial })}
+            left={(ticks ?? 0) > 0 ? <p className="hint"><Icon name="check" /> {t('entries.tickedNote')}</p> : undefined} />
         )}
 
         {/* The entry's history: who typed it, then every change, each with who and when. Nothing is ever overwritten. */}

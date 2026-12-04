@@ -95,7 +95,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 <NavLink href="/close"><Icon name="check" /><span>{t('nav.close')}</span></NavLink>
                 <NavLink href="/users"><Icon name="people" /><span>{t('nav.users')}</span></NavLink>
                 <NavLink href="/history"><Icon name="history" /><span>{t('nav.history')}</span></NavLink>
-                <NavLink href="/bin" section="/bin"><Icon name="trash" /><span>{t('nav.bin')}</span></NavLink>
+                {profile.is_superadmin && <NavLink href="/bin" section="/bin"><Icon name="trash" /><span>{t('nav.bin')}</span></NavLink>}
               </nav>
             )}
           </>

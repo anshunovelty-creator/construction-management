@@ -128,12 +128,13 @@ export async function createUser(
   db: PGliteInterface,
   role: AppRole,
   name: string,
-  assigned: { firms?: string[]; sites?: string[] } = {},
+  assigned: { firms?: string[]; sites?: string[]; superadmin?: boolean } = {},
 ): Promise<string> {
   const id = crypto.randomUUID();
   const email = `${name.toLowerCase()}@example.test`;
   await db.query('insert into auth.users (id, email) values ($1, $2)', [id, email]);
-  await db.query('insert into profiles (user_id, email, full_name, role) values ($1, $2, $3, $4)', [id, email, name, role]);
+  await db.query('insert into profiles (user_id, email, full_name, role, is_superadmin) values ($1, $2, $3, $4, $5)',
+    [id, email, name, role, assigned.superadmin ?? false]);
   for (const firmId of assigned.firms ?? []) {
     await db.query('insert into user_firms (user_id, firm_id) values ($1, $2)', [id, firmId]);
   }

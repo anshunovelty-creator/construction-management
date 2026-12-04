@@ -40,7 +40,7 @@ it('keeps AJAX machine operators as staff only, off the daily report, and on the
 });
 
 it('takes a person’s PF switches and opening balance into the bin with them, but not their typed months', async () => {
-  const owner = await createUser(db, 'owner', 'Owner');
+  const owner = await createUser(db, 'owner', 'Owner', { superadmin: true });
   const add = async (name: string) => (await db.query<{ id: string }>(`insert into parties (kind, name, rate_paise) values ('staff', $1, 2500000) returning id`, [name])).rows[0]!.id;
   const raju = await add('Raju Operator');
   await asUser(db, owner, async (tx) => {

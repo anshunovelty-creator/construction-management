@@ -3,14 +3,14 @@
 import { revalidatePath, updateTag } from 'next/cache';
 import { NAMES_TAG } from '@/app/(app)/entries/data';
 import { redirect } from 'next/navigation';
-import { requireProfile } from '@/lib/auth';
+import { requireSuperadmin } from '@/lib/auth';
 import { moveToBin, type BinKind } from '@/lib/bin';
 import { sameName } from '@/lib/delete';
 import { createClient } from '@/lib/supabase/server';
 
 /** Puts a record back as it was. A same-named record added since, or a unit or site deleted since, stops it. */
 export async function restoreItem(id: string, name: string): Promise<void> {
-  await requireProfile('owner');
+  await requireSuperadmin();
   const { error } = await (await createClient()).rpc('app_bin_restore', { p_id: id });
   if (error) redirect(`/bin?error=${error.code === '23505' ? 'duplicate' : error.code === '23503' ? 'missing_link' : 'not_restored'}`);
   updateTag(NAMES_TAG);
@@ -20,7 +20,7 @@ export async function restoreItem(id: string, name: string): Promise<void> {
 
 /** Empties one item from the bin for good. */
 export async function purgeItem(id: string): Promise<void> {
-  await requireProfile('owner');
+  await requireSuperadmin();
   const { error } = await (await createClient()).rpc('app_bin_purge', { p_id: id });
   redirect(error ? '/bin?error=not_purged' : '/bin?purged=1');
 }
@@ -39,7 +39,7 @@ export interface DemoState {
 const ORDER: BinKind[] = ['mixes', 'machines', 'labour-workers', 'workers', 'parties', 'money-accounts', 'materials', 'units', 'sites'];
 
 export async function clearDemo(_state: DemoState, data: FormData): Promise<DemoState> {
-  await requireProfile('owner');
+  await requireSuperadmin();
   if (!sameName(String(data.get('confirm') ?? ''), 'CONFIRM')) return { error: 'confirm' };
   const picked = data.getAll('pick').map(String).map((p) => {
     const [kind, id, ...name] = p.split(':');

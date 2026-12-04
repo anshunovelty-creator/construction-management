@@ -161,7 +161,7 @@ describe('who sees and does what', () => {
   const rpc = (user: string, sql: string, params: unknown[]) => asUser(db, user, (tx) => tx.query(sql, params));
   const postAs = (user: string, draft: EntryDraft) => rpc(user, 'select app_post_entry($1::jsonb, null)', [JSON.stringify(draft)]);
 
-  it('shows office staff their own firm’s side only, and lets only someone with both firms make or cancel it', async () => {
+  it('shows office staff their own firm’s side only, lets only someone with both firms make it, and only the super-admin cancel it', async () => {
     const jayrajOnly = await createUser(db, 'office', 'Priya', { firms: [seed.jayraj] });
     const both = await createUser(db, 'office', 'Both', { firms: [seed.jayraj, ansari] });
     await expect(postAs(jayrajOnly, take())).rejects.toThrow('not assigned to every firm');
@@ -172,8 +172,9 @@ describe('who sees and does what', () => {
     expect(seen.reduce((s, r) => s + Number(r.amount_paise), 0)).toBe(0);
     const mine = await asUser(db, jayrajOnly, async (tx) => (await tx.query<{ balance_paise: number }>('select balance_paise from firm_rows')).rows);
     expect(mine).toEqual([{ balance_paise: 5_00_000_00 }]);
-    await expect(rpc(jayrajOnly, 'select app_reverse_entry($1, $2)', [id, 'wrong'])).rejects.toThrow('another firm');
-    await rpc(both, 'select app_reverse_entry($1, $2)', [id, 'wrong']);
+    await expect(rpc(jayrajOnly, 'select app_reverse_entry($1, $2)', [id, 'wrong'])).rejects.toThrow('only the super-admin');
+    await expect(rpc(both, 'select app_reverse_entry($1, $2)', [id, 'wrong'])).rejects.toThrow('only the super-admin');
+    await rpc(await createUser(db, 'owner', 'Admin', { superadmin: true }), 'select app_reverse_entry($1, $2)', [id, 'wrong']);
   });
 
   it('keeps openings to the owner, and charged rates from a Labour login', async () => {

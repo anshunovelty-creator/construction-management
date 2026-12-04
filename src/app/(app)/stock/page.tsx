@@ -11,6 +11,7 @@ import { createClient } from '@/lib/supabase/server';
 import { loadNames, showDate, todayInIndia } from '../entries/data';
 import { Arrivals, type ArrivalRow } from './arrivals';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { canRemoveLine } from '@/lib/lines';
 
 interface UseRow extends Used { id: string; remark: string; mix_name: string; rate_paise: number | string | null }
 
@@ -24,7 +25,6 @@ export default async function StockPage({ searchParams }: {
   searchParams: Promise<{ tab?: string; error?: string; site?: string; from?: string; to?: string }>;
 }) {
   const profile = await requireProfile();
-  const office = profile.role !== 'supervisor';
   const params = await searchParams;
   const today = todayInIndia();
   const to = DATE.test(params.to ?? '') ? params.to! : today;
@@ -150,7 +150,7 @@ export default async function StockPage({ searchParams }: {
               .map((m) => ({ value: m.id, label: m.unit ? `${m.name} (${m.unit.name})` : m.name }))}
             units={(units ?? []).map((u) => ({ value: u.id as string, label: u.name as string }))} sites={siteChoices}
             materialName={(id) => material.get(id)?.name ?? ''} unitOf={unitOf}
-            siteName={siteName} canRemove={(by) => office || by === profile.user_id} />
+            siteName={siteName} canRemove={(line) => canRemoveLine(profile, line)} />
         ) },
         { key: 'used', label: t('stock.usedTab'), count: usedRows.length, panel: usedRows.length === 0 ? (
           <p className="card empty">{t('stock.noneUsed')}</p>

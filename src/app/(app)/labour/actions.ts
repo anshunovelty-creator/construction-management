@@ -9,6 +9,7 @@ import { sameName } from '@/lib/delete';
 import { moveToBin } from '@/lib/bin';
 import { createClient } from '@/lib/supabase/server';
 import { todayInIndia } from '../entries/data';
+import { removeLine } from '@/lib/lines';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -188,12 +189,12 @@ export async function saveMonth(month: string, _: MonthState, data: FormData): P
   return { saved: rows.length };
 }
 
-/** Takes off a money line typed by mistake: the office and owner any time, the labour login its own lines on the same day. */
+/** Takes off a money line typed by mistake: whoever typed it, that day, if unpaid; the super-admin any time. */
 export async function removeFamilyMoney(headId: string, lineId: string, month: string): Promise<void> {
   await requireProfile('owner', 'office', 'labour');
-  const { data, error } = await (await createClient()).from('labour_money').delete().eq('id', lineId).eq('worker_id', headId).select('id');
+  const refused = await removeLine('labour_money', lineId);
   revalidatePath('/labour', 'layout');
-  redirect(`/labour/family/${headId}?month=${month}${data?.length ? '' : `&error=${error?.message.includes('paid together') ? 'paid_together' : 'not_removed'}`}#money`);
+  redirect(`/labour/family/${headId}?month=${month}${refused ? `&error=${refused}` : ''}#money`);
 }
 
 /**

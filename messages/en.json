@@ -238,7 +238,8 @@
       "owner": "Owner",
       "office": "Office staff",
       "supervisor": "Supervisor",
-      "labour": "Labour payment"
+      "labour": "Labour payment",
+      "superadmin": "Super-admin"
     },
     "cost_head": {
       "material": "Material",
@@ -376,7 +377,9 @@
     "maybe_repeat": "This looks like one already saved",
     "one_cash": "This firm already has its Cash. A firm has one Cash and any number of banks.",
     "operator_staff": "Only staff can be an AJAX machine operator. Change the type to Staff, or untick this.",
-    "is_firm": "This is one of our own firms. Its bills and payments go in its account between firms: open it from Parties or Clients, under Our other firms."
+    "is_firm": "This is one of our own firms. Its bills and payments go in its account between firms: open it from Parties or Clients, under Our other firms.",
+    "serial_mismatch": "Type the entry’s number exactly as shown.",
+    "change_reason": "Write why the entry is changed."
   },
   "common": {
     "unsaved": "What you typed is not saved yet. Leave without saving?",
@@ -497,17 +500,14 @@
     "line": "Line",
     "together": "Plus and minus together",
     "balanced": "= ₹0, balanced ✓",
-    "cancelledBy": "Cancelled by entry",
-    "seeOriginal": "See the entry this cancels",
-    "cancelTitle": "Cancel this entry",
+    "cancelledBy": "Deleted by entry",
+    "seeOriginal": "See the entry this deletes",
     "reason": "What is wrong?",
-    "cancel": "Cancel entry",
-    "cancelHint": "Nothing is deleted. The app adds an exact opposite entry, so the history stays.",
     "status": {
       "unverified": "Waiting to be checked",
       "verified": "Checked ✓",
-      "cancelled": "Cancelled",
-      "reversal": "Cancels another entry"
+      "cancelled": "Deleted",
+      "reversal": "Deletes another entry"
     },
     "event": {
       "verified": "Checked by {who}",
@@ -517,7 +517,33 @@
       "lock_override": "Saved in locked books by {who}",
       "created": "Typed in by {who}"
     },
-    "history": "History"
+    "history": "History",
+    "deleteTitle": "Delete this entry",
+    "deleteWarning": "{serial} will count nowhere: not in {firms}’s ledger, GST record, TDS record, bank or cash. It disappears from every list. Only the change log and the super-admin’s Deleted entries keep it.",
+    "deleteType": "Type {serial} to delete it",
+    "delete": "Delete {serial}",
+    "change": {
+      "button": "Change or move to another firm",
+      "title": "Change {serial}",
+      "lede": "Correct anything, or pick the right firm. Saving deletes the old entry and puts this one in its place, in one step.",
+      "firm": "Firm",
+      "moving": "This entry will move to {firm}. Its GST, TDS and balances go with it, and it gets {firm}’s next number.",
+      "save": "Save the change",
+      "what": "The corrected entry is saved and {serial} is deleted at the same moment, so nothing is counted twice or missed. Both stay in the change log.",
+      "confirmTitle": "Before you save",
+      "reason": "Why is it changed?",
+      "type": "Type {serial} to save the change"
+    },
+    "tickedNote": "This entry is ticked in Match with bank. Deleting it unticks it in the same step.",
+    "menu": {
+      "label": "More for {serial}",
+      "open": "Open",
+      "change": "Change",
+      "delete": "Delete",
+      "loading": "Loading what will go…",
+      "goes": "These lines will count nowhere:",
+      "close": "Close"
+    }
   },
   "bin": {
     "title": "Recycle bin",
@@ -556,6 +582,18 @@
         "confirm": "Type CONFIRM to clear.",
         "nothing": "Tick at least one record."
       }
+    },
+    "lines": {
+      "work_done": "Daily report: work done",
+      "material_use": "Daily report: material used",
+      "labour_day": "Daily report: attendance",
+      "other_cost": "Daily report: other cost",
+      "stock_in": "Stock arrived",
+      "asset_moves": "Asset move",
+      "rentals": "Rentals",
+      "machine_services": "AJAX machine service or paper",
+      "salary_money": "Salary money line",
+      "labour_money": "Labour payment money line"
     }
   },
   "daybook": {
@@ -578,8 +616,8 @@
     "costsHint": "Costs at this site, by kind of work.",
     "count": "{count, plural, one {# entry} other {# entries}}",
     "enteredBy": "Typed in by",
-    "showCancelled": "Show cancelled mistakes ({count})",
-    "hideCancelled": "Hide cancelled mistakes ({count})"
+    "showCancelled": "Show deleted entries ({count})",
+    "hideCancelled": "Hide deleted entries ({count})"
   },
   "entryForms": {
     "vendor-bill": {
@@ -1150,7 +1188,7 @@
       "need_activity": "Write what work was done.",
       "pick_unit": "Pick the unit.",
       "bad_rate": "The rate is not a rupee amount, like 600 or 2,500.",
-      "not_removed": "That line could not be removed. Supervisors can remove only their own lines, on the day they added them.",
+      "not_removed": "That line could not be removed. You can remove a line you typed yourself, on the day you typed it, if nothing has been paid for it; any other line only the super-admin can.",
       "already_marked": "Someone here is already marked for this day, or present at another site. Open the day again to see who is left.",
       "need_description": "Write what the cost was, like Tractor.",
       "pick_head": "Pick what the cost was for.",
@@ -1161,7 +1199,9 @@
       "note_long": "The note is too long: 4000 letters at most.",
       "no_rate": "This person has no rate in Setup → Workers and staff. Add it there first.",
       "bad_account": "Choose an account you can pay from.",
-      "future_paid": "Money cannot be paid on a day that has not come."
+      "future_paid": "Money cannot be paid on a day that has not come.",
+      "only_superadmin_remove": "Only the super-admin can remove this line now. You can remove a line you typed yourself, on the day you typed it, if nothing has been paid for it.",
+      "paid_together": "This was paid together with others in one entry. Cancel that entry instead."
     },
     "costTotal": "Day’s costs",
     "costNote": "Material, labour, staff and other costs",
@@ -1492,9 +1532,11 @@
       "bill_no": "Can be added later, when the rent bill comes."
     },
     "errors": {
-      "not_removed": "Could not remove it. Only the office, or whoever added it on the same day, can remove a line.",
+      "not_removed": "That line could not be removed. You can remove a line you typed yourself, on the day you typed it, if nothing has been paid for it; any other line only the super-admin can.",
       "not_saved": "Could not save the change.",
-      "invalid_date": "That date is not valid."
+      "invalid_date": "That date is not valid.",
+      "only_superadmin_remove": "Only the super-admin can remove this line now. You can remove a line you typed yourself, on the day you typed it, if nothing has been paid for it.",
+      "paid_together": "This was paid together with others in one entry. Cancel that entry instead."
     },
     "groupWhat": "What came on rent",
     "groupWhere": "Site and date",
@@ -1572,7 +1614,9 @@
       "bad_quantity": "Type how many, e.g. 4.",
       "not_enough": "That site does not have that many of this asset.",
       "not_saved": "Could not save the move.",
-      "not_removed": "Could not remove the move."
+      "not_removed": "That line could not be removed. You can remove a line you typed yourself, on the day you typed it, if nothing has been paid for it; any other line only the super-admin can.",
+      "only_superadmin_remove": "Only the super-admin can remove this line now. You can remove a line you typed yourself, on the day you typed it, if nothing has been paid for it.",
+      "paid_together": "This was paid together with others in one entry. Cancel that entry instead."
     },
     "arrivedHere": "Arrived here"
   },
@@ -1601,7 +1645,9 @@
       "bad_quantity": "Type the quantity, e.g. 10 or 2.5.",
       "bad_rate": "Type the rate for one unit, e.g. 350, or leave it empty.",
       "not_saved": "Could not save. You can add only for your own sites.",
-      "not_removed": "Could not remove. A supervisor can remove their own line on the day it was added only."
+      "not_removed": "That line could not be removed. You can remove a line you typed yourself, on the day you typed it, if nothing has been paid for it; any other line only the super-admin can.",
+      "only_superadmin_remove": "Only the super-admin can remove this line now. You can remove a line you typed yourself, on the day you typed it, if nothing has been paid for it.",
+      "paid_together": "This was paid together with others in one entry. Cancel that entry instead."
     }
   },
   "mixes": {
@@ -1706,7 +1752,7 @@
       "kind": "Please choose paid, advance or deduction.",
       "method": "Please choose cash or bank.",
       "reason": "Please type the reason for the deduction.",
-      "not_removed": "That line could not be removed. Only the office or owner can remove a line from an earlier day.",
+      "not_removed": "That line could not be removed. You can remove a line you typed yourself, on the day you typed it, if nothing has been paid for it; any other line only the super-admin can.",
       "family_stays_head": "This person heads a family with members or money given, so they stay the head. Nothing was changed.",
       "opening_side": "Please choose whether we still have to pay them or paid them extra.",
       "charge": "Please type what is charged in rupees, or leave it empty.",
@@ -1717,7 +1763,8 @@
       "account": "Choose one of the accounts it can be paid from.",
       "paid_together": "This was paid together with others in one entry. Cancel that entry instead.",
       "paid_twice": "Already given the same amount on this day",
-      "charges": "Bank charges must be a rupee amount, and come out of a bank"
+      "charges": "Bank charges must be a rupee amount, and come out of a bank",
+      "only_superadmin_remove": "Only the super-admin can remove this line now. You can remove a line you typed yourself, on the day you typed it, if nothing has been paid for it."
     },
     "delete": {
       "title": "Delete this worker",
@@ -1863,7 +1910,7 @@
       "hours": "Please type the running hours as a number, like 1500 or 1500.5.",
       "cost": "Please type the cost in rupees. Type 0 if it cost nothing.",
       "not_saved": "That could not be saved. Please try again.",
-      "not_removed": "That line could not be removed. Please try again.",
+      "not_removed": "That line could not be removed. You can remove a line you typed yourself, on the day you typed it, if nothing has been paid for it; any other line only the super-admin can.",
       "delete_name": "The name typed does not match. Nothing was deleted.",
       "not_deleted": "That could not be deleted. Nothing was changed.",
       "account": "Choose an account of the firm that owns the machines.",
@@ -1871,7 +1918,9 @@
       "paper": "Please choose Insurance, PUC or Fitness.",
       "valid": "Please give both dates it is valid. Valid until cannot be before Valid from.",
       "has_paid": "This machine has services paid from an account, so it cannot be deleted. Untick In use instead.",
-      "charges": "Bank charges must be a rupee amount, and come out of a bank."
+      "charges": "Bank charges must be a rupee amount, and come out of a bank.",
+      "only_superadmin_remove": "Only the super-admin can remove this line now. You can remove a line you typed yourself, on the day you typed it, if nothing has been paid for it.",
+      "paid_together": "This was paid together with others in one entry. Cancel that entry instead."
     },
     "delete": {
       "title": "Delete this machine",

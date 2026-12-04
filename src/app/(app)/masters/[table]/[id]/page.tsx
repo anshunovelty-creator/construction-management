@@ -32,7 +32,7 @@ export default async function MasterEditPage({
   const defaults = Object.fromEntries(def.fields.map((f) => [f.name, toFormValue(f, row[f.name])]));
   const name = String(row.name ?? row.ref ?? row.code);
   // A person: what still keeps them from being deleted (their PF switches and opening balance go into the bin with them).
-  const person = profile.role === 'owner' && (slug === 'workers' || slug === 'parties');
+  const person = profile.is_superadmin && (slug === 'workers' || slug === 'parties');
   const count = async (table: string) => (await db.from(table).select('*', { count: 'exact', head: true }).eq('party_id', id)).count ?? 0;
   const [months = 0, money = 0, days = 0, entries = 0, lines = 0] = person
     ? await Promise.all(['salary_months', 'salary_money', 'labour_day', 'entries', 'entry_lines'].map(count)) : [];
@@ -62,7 +62,7 @@ export default async function MasterEditPage({
 
       {/* A firm is never deleted: every entry, site and account hangs off it. It can only be renamed. */}
       {/* A PF rate is changed, not deleted: months already paid were worked out with it. */}
-      {profile.role === 'owner' && slug !== 'pf-rates' && (slug === 'firms' ? <p className="hint mt-6">{t('masters.delete.noFirm')}</p> : (
+      {profile.is_superadmin && slug !== 'pf-rates' && (slug === 'firms' ? <p className="hint mt-6">{t('masters.delete.noFirm')}</p> : (
         <DeleteBox action={deleteMaster.bind(null, slug, id)} name={name}
           title={t('masters.delete.title')} warning={t('masters.delete.warning')}
           typeLabel={TYPE_TO_DELETE.has(slug) ? t('masters.delete.typeName', { name }) : undefined}

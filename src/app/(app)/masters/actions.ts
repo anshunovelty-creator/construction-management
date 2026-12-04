@@ -5,7 +5,7 @@ import { NAMES_TAG } from '@/app/(app)/entries/data';
 import { redirect } from 'next/navigation';
 import type { FormState } from '@/components/form';
 import { quantityToMilli } from '@/lib/ledger/bill-items';
-import { requireProfile } from '@/lib/auth';
+import { requireProfile, requireSuperadmin } from '@/lib/auth';
 import { moneyAccountErrors, parseFields, submittedValues } from '@/lib/masters/parse';
 import { getMaster, mayEdit, OPENING_FIELDS } from '@/lib/masters/registry';
 import { openingMoneyBalance } from '@/lib/ledger/posting/opening';
@@ -157,9 +157,9 @@ export async function saveMix(id: string | null, _state: MixState, data: FormDat
   redirect('/masters/mixes');
 }
 
-/** The owner deletes a combination work into the recycle bin; saved daily reports keep its name on their own lines. */
+/** The super-admin deletes a combination work into the recycle bin; saved daily reports keep its name on their own lines. */
 export async function deleteMix(id: string): Promise<void> {
-  await requireProfile('owner');
+  await requireSuperadmin();
   if (await moveToBin('mixes', id)) redirect('/masters/mixes?error=delete_failed');
   revalidatePath('/masters/mixes');
   revalidatePath('/report');

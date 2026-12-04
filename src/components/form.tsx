@@ -7,6 +7,7 @@ import { ENUMS, type Choice, type Field, type RefSource } from '@/lib/masters/re
 import { rupeesToPaise, showPaise } from '@/lib/money';
 import { rupeesInWords } from '@/lib/words';
 import { Icon } from '@/components/icons';
+import { ChangeConfirm } from '@/components/change-confirm';
 
 export interface FormState {
   /** Field name -> message key under `errors.*`; `_form` for the whole form. */
@@ -97,6 +98,7 @@ export function Form({
   hintPrefix,
   owed,
   vendorId,
+  confirmChange,
 }: {
   fields: Field[];
   defaults?: Record<string, string | boolean | string[]>;
@@ -110,6 +112,8 @@ export function Form({
   owed?: Record<string, Owed>;
   /** The vendor, when the form is for one vendor and has no vendor box. */
   vendorId?: string;
+  /** Changing an entry: its number, typed again with a reason before the save (ChangeConfirm). */
+  confirmChange?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const t = useTranslations();
@@ -138,6 +142,7 @@ export function Form({
         owed={owed}
         vendorId={vendorId}
       />
+      {confirmChange && <ChangeConfirm key={JSON.stringify(state.values ?? null)} serial={confirmChange} values={state.values} />}
       {state.errors?._form && (
         <p role="alert" className="error form-error">
           {t(`errors.${state.errors._form}`)}

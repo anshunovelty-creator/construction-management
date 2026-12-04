@@ -38,8 +38,10 @@ export default async function EditLabourWorkerPage({ params, searchParams }: { p
       <WorkerForm action={saveWorker.bind(null, id)} worker={person} rate={rateFor(person.rates, today.slice(0, 7))} today={today}
         charge={profile.role === 'labour' ? undefined : charges?.[0]?.rate_paise ? Number(charges[0].rate_paise) : null}
         families={families} familyLocked={familyLocked} t={t} />
-      <DeleteBox action={deleteWorker.bind(null, id)} name={person.name} title={t('labour.delete.title')} warning={t('labour.delete.warning')}
-        typeLabel={t('masters.delete.typeName', { name: person.name })} confirmLabel={t('masters.delete.confirm', { name: person.name })} />
+      {profile.is_superadmin && (
+        <DeleteBox action={deleteWorker.bind(null, id)} name={person.name} title={t('labour.delete.title')} warning={t('labour.delete.warning')}
+          typeLabel={t('masters.delete.typeName', { name: person.name })} confirmLabel={t('masters.delete.confirm', { name: person.name })} />
+      )}
     </>
   );
 }

@@ -4,7 +4,8 @@ import { partyLine, roundOffAmount, roundOffDraft } from '@/lib/ledger/round-off
 import { revalidatePath } from 'next/cache';
 import { redirect, RedirectType } from 'next/navigation';
 import type { FormState } from '@/components/form';
-import { getWorkingFirm, requireProfile } from '@/lib/auth';
+import { getWorkingFirm, requireProfile, requireSuperadmin } from '@/lib/auth';
+import { sameName } from '@/lib/delete';
 import { firmErrors, firmsForSave } from '@/lib/firm';
 import { cashTransfer, notYetKnown, ownerCapital, ownerDrawing, siteCashExpense } from '@/lib/ledger/posting/cash';
 import { otherMoney, reasonOf, withBankCharges } from '@/lib/ledger/posting/other';
@@ -15,7 +16,9 @@ import { showPaise, percentOf } from '@/lib/money';
 import { parseFields, submittedValues, type Value } from '@/lib/masters/parse';
 import { getEntryForm, type EntryFormSlug, type Field } from '@/lib/masters/registry';
 import { createClient } from '@/lib/supabase/server';
-import { todayInIndia } from './data';
+import { loadNames, showDate, todayInIndia } from './data';
+import { getTranslations } from 'next-intl/server';
+import { lineLabel, type LineRow } from '@/lib/ledger/plain';
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -155,9 +158,10 @@ async function buildDraft(slug: EntryFormSlug, v: Record<string, Value>, firmId:
 
 /**
  * A bill number already in this firm's books for the same vendor or client is almost always the same bill typed twice.
- * Returns that entry's serial; cancelled bills don't count, and neither does this same entry (a retried sheet row).
+ * Returns that entry's serial; cancelled bills don't count, and neither does this same entry (a retried sheet row) nor the
+ * one it replaces (a bill changed by the super-admin keeps its number).
  */
-async function sameBillNumber(db: Db, draft: EntryDraft): Promise<string | null> {
+async function sameBillNumber(db: Db, draft: EntryDraft, replaced?: string): Promise<string | null> {
   if ((draft.entryType !== 'vendor_bill' && draft.entryType !== 'client_bill') || !draft.reference || !draft.partyId) return null;
   const { data: same } = await db.from('entries').select('id, serial')
     .eq('entry_type', draft.entryType).eq('party_id', draft.partyId).eq('reference', draft.reference)
@@ -165,7 +169,7 @@ async function sameBillNumber(db: Db, draft: EntryDraft): Promise<string | null>
   if (!same?.length) return null;
   const { data: statuses } = await db.from('entry_status').select('entry_id, status').in('entry_id', same.map((e) => e.id));
   const cancelled = new Set((statuses ?? []).filter((s) => s.status === 'cancelled').map((s) => s.entry_id));
-  return same.find((e) => !cancelled.has(e.id))?.serial ?? null;
+  return same.find((e) => !cancelled.has(e.id) && e.id !== replaced)?.serial ?? null;
 }
 
 /**
@@ -238,7 +242,7 @@ async function saveEntry(slug: string, firmId: string | null, data: FormData, db
     return { errors: { _form: 'save_failed' }, detail: message, values };
   }
   if (entryId && UUID.test(entryId)) draft.id = entryId;
-  const repeat = await sameBillNumber(db, draft);
+  const repeat = await sameBillNumber(db, draft, replaces?.id);
   if (repeat) return { errors: { _form: 'duplicate_bill', bill_no: 'duplicate' }, detail: repeat, values };
   if (data.get('check') === '1') {
     const alike = await looksRepeated(db, draft, replaces?.id);
@@ -272,6 +276,31 @@ async function clearSmallRemainder(db: Db, draft: EntryDraft): Promise<void> {
   if (remainder === 0) return;
   const { error: postError } = await db.rpc('app_post_entry', { p_entry: roundOffDraft(line, remainder, draft.entryDate) });
   if (postError) console.error('round off:', postError.message);
+}
+
+/**
+ * Changes an entry (the super-admin alone, owner decision 2026-12-04): the corrected one is posted and the old one
+ * deleted in one step, so nothing is ever counted twice or not at all. `firmId` may be another firm: a bill typed in the
+ * wrong firm moves to the right one. Then opens the new entry.
+ */
+export async function changeEntry(oldId: string, slug: string, firmId: string, _state: FormState, data: FormData): Promise<FormState> {
+  await requireSuperadmin();
+  const db = await createClient();
+  const { data: old } = await db.from('entries').select('firm_id, serial').eq('id', oldId).maybeSingle<{ firm_id: string | null; serial: string }>();
+  // As Delete asks: why, and the entry's number typed (owner decision 2026-12-04).
+  const why = String(data.get('change_reason') ?? '').trim();
+  if (!why) return { errors: { _form: 'change_reason' }, values: submittedValues(data) };
+  if (!old || !sameName(String(data.get('confirm') ?? ''), old.serial)) {
+    return { errors: { _form: 'serial_mismatch' }, values: submittedValues(data) };
+  }
+  const moved = old.firm_id && old.firm_id !== firmId
+    ? await db.from('firms').select('id, name').in('id', [old.firm_id, firmId]) : null;
+  const name = (id: string) => moved?.data?.find((f) => f.id === id)?.name ?? '?';
+  const reason = `${moved ? `Moved from ${name(old.firm_id!)} to ${name(firmId)}` : 'Changed'}: ${why}`;
+  const saved = await saveEntry(slug, firmId, data, db, undefined, { id: oldId, reason });
+  if (!('id' in saved)) return saved;
+  revalidatePath('/', 'layout');
+  redirect(`/entries/${saved.id}?saved=1`);
 }
 
 /** Saves one money form, then opens the new entry. `firmId`: the firm the form was opened in. */
@@ -384,13 +413,56 @@ export async function postMoney(entryId: string, slug: string, firmId: string, c
 const backTo = (id: string, error?: { message: string } | null) =>
   redirect(`/entries/${id}${error ? `?error=${encodeURIComponent(error.message)}` : ''}`, RedirectType.replace);
 
-/** Cancels an entry: posts its exact opposite, recording who, when and why. Errors come back to the entry page. */
-export async function cancelEntry(id: string, data: FormData): Promise<void> {
-  await requireProfile();
+/**
+ * Deletes an entry (the super-admin alone, owner decision 2026-12-04): posts its exact opposite on the same date, recording
+ * who, when and why, so it counts nowhere and drops out of every list. Its number must be typed first. An entry ticked in
+ * Match with bank is unticked in the same step. `returnTo`: the list it was deleted from (a row's ⋯ menu), else its own
+ * page. Errors come back to the entry page.
+ */
+export async function cancelEntry(id: string, returnTo: string | null, data: FormData): Promise<void> {
+  await requireSuperadmin();
   const reason = String(data.get('reason') ?? '').trim();
   if (reason === '') backTo(id, { message: 'reason_required' });
   const db = await createClient();
-  const { error } = await db.rpc('app_reverse_entry', { p_entry_id: id, p_reason: reason });
+  const { data: entry } = await db.from('entries').select('serial').eq('id', id).maybeSingle<{ serial: string }>();
+  if (!entry || !sameName(String(data.get('confirm') ?? ''), entry.serial)) backTo(id, { message: 'serial_mismatch' });
+  const { error } = await db.rpc('app_untick_and_delete', { p_entry_id: id, p_reason: reason });
   revalidatePath('/', 'layout');
+  // Only a page of this app: a path, never another site.
+  if (!error && returnTo?.startsWith('/') && !returnTo.startsWith('//') && !returnTo.includes('\\')) redirect(returnTo, RedirectType.replace);
   backTo(id, error);
+}
+
+export interface EntryPreview {
+  serial: string;
+  title: string;
+  date: string;
+  firms: string;
+  lines: { label: string; amount: number }[];
+  ticked: boolean;
+  live: boolean;
+}
+
+/** What a row's ⋯ → Delete takes away, for its pop-up: the entry's lines in plain words, and whether it is ticked. */
+export async function entryPreview(id: string): Promise<EntryPreview | null> {
+  await requireSuperadmin();
+  const db = await createClient();
+  const [{ data: entry }, { data: lines }, { data: status }, { count }, names, t] = await Promise.all([
+    db.from('entries').select('serial, entry_type, entry_date').eq('id', id).maybeSingle<{ serial: string; entry_type: string; entry_date: string }>(),
+    db.from('entry_lines').select('*').eq('entry_id', id).order('line_no').returns<LineRow[]>(),
+    db.from('entry_status').select('status').eq('entry_id', id).maybeSingle<{ status: string }>(),
+    db.from('bank_ticks').select('entry_id', { count: 'exact', head: true }).eq('entry_id', id),
+    loadNames(db),
+    getTranslations(),
+  ]);
+  if (!entry) return null;
+  return {
+    serial: entry.serial,
+    title: t(`entryTypes.${entry.entry_type}.title`),
+    date: showDate(entry.entry_date),
+    firms: [...new Set((lines ?? []).map((l) => l.firm_id).filter(Boolean))].map((f) => names.firms.get(f!) ?? '?').join(', '),
+    lines: (lines ?? []).map((l) => ({ label: lineLabel(l, names, t), amount: Number(l.amount_paise) })),
+    ticked: (count ?? 0) > 0,
+    live: status?.status === 'unverified' || status?.status === 'verified',
+  };
 }

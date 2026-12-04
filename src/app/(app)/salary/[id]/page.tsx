@@ -24,6 +24,7 @@ import { loadSalaryPeople, TAB_PATH } from '../data';
 import { PeriodBar, periodQuery } from '../period';
 import { PfSwitch } from '../pf-switch';
 import { SubmitButton } from '@/components/submit-button';
+import { canRemoveLine } from '@/lib/lines';
 
 /**
  * One person's salary slip for a period (a worker's: a month, typed on the Skill sheet): PF, advances and deductions taken off;
@@ -140,9 +141,11 @@ export default async function SalarySlipPage({
                   <td>{l.entry_id ? <Link href={`/entries/${l.entry_id}`} className="underline">{t(`labour.methods.${l.method}`)}</Link> : l.method ? t(`labour.methods.${l.method}`) : '–'}</td>
                   <td>{l.note}</td>
                   <td className="no-print">
-                    <form action={removeSalaryMoney.bind(null, id, l.id, query)}>
-                      <SubmitButton className="btn ghost small">{t('labour.remove')}</SubmitButton>
-                    </form>
+                    {canRemoveLine(profile, l) && (
+                      <form action={removeSalaryMoney.bind(null, id, l.id, query)}>
+                        <SubmitButton className="btn ghost small">{t('labour.remove')}</SubmitButton>
+                      </form>
+                    )}
                   </td>
                 </tr>
               ))}

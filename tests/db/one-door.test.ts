@@ -15,6 +15,12 @@ let template: PGlite;
 let db: PGliteInterface;
 let seed: Seed;
 let owner: string;
+let admin: string;
+/** Takes a typed line off as `who`, the one way the app may (app_remove_line). */
+const removeLines = (who: string, table: string, where: string, args: unknown[] = []) => asUser(db, who, async (tx) => {
+  const { rows } = await tx.query<{ id: string }>(`select id from ${table} where ${where}`, args);
+  for (const r of rows) await tx.query(`select app_remove_line($1, $2)`, [table, r.id]);
+});
 let labour: string;
 let ansari: string;
 let ansariCash: MoneyAccountRef;
@@ -32,6 +38,7 @@ beforeEach(async () => {
   seed = await seedBasics(db);
   const id = async (sql: string, params: unknown[] = []) => (await db.query<{ id: string }>(sql, params)).rows[0]!.id;
   owner = await createUser(db, 'owner', 'Owner');
+  admin = await createUser(db, 'owner', 'Admin', { superadmin: true });
   labour = await createUser(db, 'labour', 'Lalit');
   ansari = await id(`insert into firms (code, name, runs_labour) values ('AE', 'Ansari Enterprise', true) returning id`);
   ansariCash = { id: await id(`insert into money_accounts (kind, name, firm_id, holder_user_id) values ('supervisor_cash', 'Ansari - Cash with Lalit', $1, $2) returning id`, [ansari, labour]), kind: 'supervisor_cash', firmId: ansari };
@@ -101,7 +108,7 @@ describe('salaries', () => {
       { kind: 'advance', amount_paise: 20_000_00, method: 'bank', entry_id: paid!.id },
     ]);
     // One of two cannot go alone: the bank line is one.
-    await expect(asUser(db, owner, (tx) => tx.query('delete from salary_money where party_id = $1', [raju]))).rejects.toThrow('paid together with others');
+    await expect(removeLines(admin, 'salary_money', 'party_id = $1', [raju])).rejects.toThrow('paid together with others');
     await reverseEntry(db, paid!.id, OWNER, 'bank returned it');
     expect(await count('salary_money')).toBe(0);
     expect(await held(seed.jayrajBank)).toBe(0);
@@ -109,7 +116,9 @@ describe('salaries', () => {
 
   it('removing a line puts its money back, and the change log keeps it', async () => {
     await payAs(owner, { entry: wages(seed.jayrajBank, 10_000_00), lines: [salary(raju, 10_000_00)] });
-    await asUser(db, owner, (tx) => tx.query('delete from salary_money where party_id = $1', [raju]));
+    // A paid line is the super-admin's to take off (owner decision 2026-12-04); it takes its payment with it.
+    await expect(removeLines(owner, 'salary_money', 'party_id = $1', [raju])).rejects.toThrow('only_superadmin_remove');
+    await removeLines(admin, 'salary_money', 'party_id = $1', [raju]);
     expect(await held(seed.jayrajBank)).toBe(0);
     expect(await count('salary_money')).toBe(0);
     expect(await count(`master_changes where table_name = 'salary_money' and new_row is null`)).toBe(1);
@@ -181,7 +190,9 @@ describe('daily-report costs', () => {
     expect(await count('other_cost')).toBe(2);
     await expect(cost(ramesh, seed.jayrajBank)).rejects.toThrow('own cash');
     // Taking the line off the report gives the cash back.
-    await asUser(db, ramesh, (tx) => tx.query('delete from other_cost where entry_id is not null'));
+    // A paid line is the super-admin's to take off, even for the supervisor who typed it that day.
+    await expect(removeLines(ramesh, 'other_cost', 'entry_id is not null')).rejects.toThrow('only_superadmin_remove');
+    await removeLines(admin, 'other_cost', 'entry_id is not null');
     expect(await held(seed.rameshCash)).toBe(5_000_00);
   });
 

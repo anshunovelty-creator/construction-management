@@ -31,7 +31,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   db = await template.clone();
   seed = await seedBasics(db);
-  owner = await createUser(db, 'owner', 'Owner');
+  owner = await createUser(db, 'owner', 'Owner', { superadmin: true });
   office = await createUser(db, 'office', 'Priya', { firms: [seed.ab] });
   supervisor = await createUser(db, 'supervisor', 'Ramesh', { sites: [seed.svgSite] });
   await db.query('update money_accounts set holder_user_id = $1 where id = $2', [supervisor, seed.rameshCash.id]);

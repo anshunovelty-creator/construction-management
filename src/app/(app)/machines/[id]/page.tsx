@@ -17,6 +17,7 @@ import { PaperPill } from '../paper-pill';
 import { loadMachines } from '../data';
 import { Icon } from '@/components/icons';
 import { SubmitButton } from '@/components/submit-button';
+import { canRemoveLine } from '@/lib/lines';
 
 /** One machine: its last service, when the next falls due, every service so far (newest first), and its Insurance, PUC and Fitness. */
 export default async function MachinePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
@@ -111,9 +112,11 @@ export default async function MachinePage({ params, searchParams }: { params: Pr
                   <MoneyCell paise={Number(s.cost_paise)} />
                   <td>{s.note}</td>
                   <td className="no-print">
-                    <form action={removeService.bind(null, machine.id, s.id)}>
-                      <SubmitButton className="btn ghost small">{t('machines.remove')}</SubmitButton>
-                    </form>
+                    {canRemoveLine(profile, s) && (
+                      <form action={removeService.bind(null, machine.id, s.id)}>
+                        <SubmitButton className="btn ghost small">{t('machines.remove')}</SubmitButton>
+                      </form>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -215,9 +218,11 @@ export default async function MachinePage({ params, searchParams }: { params: Pr
                   <td className="nowrap">{showDate(s.service_date)}</td>
                   <td>{s.note}</td>
                   <td className="no-print">
-                    <form action={removeService.bind(null, machine.id, s.id)}>
-                      <SubmitButton className="btn ghost small">{t('machines.remove')}</SubmitButton>
-                    </form>
+                    {canRemoveLine(profile, s) && (
+                      <form action={removeService.bind(null, machine.id, s.id)}>
+                        <SubmitButton className="btn ghost small">{t('machines.remove')}</SubmitButton>
+                      </form>
+                    )}
                   </td>
                 </tr>
               ))}

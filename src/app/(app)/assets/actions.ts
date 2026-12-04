@@ -6,6 +6,7 @@ import { requireProfile } from '@/lib/auth';
 import { quantityToMilli } from '@/lib/ledger/bill-items';
 import { createClient } from '@/lib/supabase/server';
 import { heldAt } from './held';
+import { removeLine } from '@/lib/lines';
 
 const back = (error?: string): never => redirect(`/assets?tab=moves${error ? `&error=${error}` : ''}`);
 
@@ -37,11 +38,11 @@ export async function moveAsset(data: FormData): Promise<void> {
   back();
 }
 
-/** Takes a move typed wrong off the list: the office any move, a supervisor their own. */
+/** Takes a move typed wrong off the list: whoever typed it, that day; the super-admin any time (to the Recycle bin). */
 export async function removeMove(id: string): Promise<void> {
   await requireProfile();
-  const { data, error } = await (await createClient()).from('asset_moves').delete().eq('id', id).select('id');
-  if (error || !data?.length) back('not_removed');
+  const refused = await removeLine('asset_moves', id);
+  if (refused) back(refused);
   revalidatePath('/assets');
   back();
 }
