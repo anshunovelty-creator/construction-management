@@ -42,7 +42,9 @@ export async function postBetween(firmId: string, counterId: string, entryId: st
   // Only linked firms deal with each other, and a bill goes only the way its link says (Setup → Firms).
   const links = await loadLinks(db);
   if (!linked(links, firmId, counterId)) return refuse('not_allowed');
-  const note = { reference: cells.reference ?? '', narration: cells.narration ?? '' };
+  const note = { reference: (cells.reference ?? '').trim(), narration: cells.narration ?? '' };
+  // A bill between our firms carries its bill number, as a party's does.
+  if ((kind === 'theyBilled' || kind === 'weBilled' || kind === 'rent') && !note.reference) return { errors: { reference: 'bill_no_needed' } };
   let draft: EntryDraft;
   try {
     const bp = (name: string) => (/^\d{1,5}$/.test(cells[name] ?? '') ? Number(cells[name]) : 0);

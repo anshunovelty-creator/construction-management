@@ -15,6 +15,7 @@ import { Icon } from '@/components/icons';
 import { ListLink as Link } from '@/components/list-link';
 import { EntryMenu } from '@/components/entry-menu';
 import { CHANGEABLE } from '@/lib/delete';
+import { linked, loadFirms, loadLinks, mayBill, type FirmRow } from '../between/data';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** The first and last day of the month `shift` months from the one `date` falls in. */
@@ -28,7 +29,7 @@ function monthOf(date: string, shift = 0): { from: string; to: string } {
  * One vendor's, client's or site's statement in the working firm, laid out like a bank statement (owner decision
  * 2026-11-28, replacing the Tally-style month): a heading, the period's opening, totals and closing, then one row per
  * transaction with the balance after it. Every transaction unless dates are given. Only the statement is printed.
- * ?of=party:<id> or site:<id>, &from, &to.
+ * ?of=party:<id>, site:<id> or firm:<id> (another of our firms), &from, &to.
  */
 export default async function LedgerPage({ searchParams }: { searchParams: Promise<{ of?: string; from?: string; to?: string }> }) {
   const { is_superadmin: superadmin } = await requireProfile('owner', 'office');
@@ -45,13 +46,20 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   // The names the statement needs start loading now; the picker shows as soon as the party and site lists come,
   // and the statement fills in below it (streamed) when its rows come.
   const names = loadNames(db);
-  const [{ data: parties }, { data: sites }] = await Promise.all([
+  const [{ data: parties }, { data: sites }, allFirms, links] = await Promise.all([
     db.from('parties').select('id, name, kind').in('kind', ['vendor', 'client']).order('name'),
     db.from('sites').select('id, name').order('name'),
+    loadFirms(db),
+    loadLinks(db),
   ]);
+  // Our other firms with an account with this one (Setup → Firms: who bills whom).
+  const firms = allFirms.filter((f) => f.id !== firm.id && linked(links, firm.id, f.id));
   const party = kind === 'party' ? (parties ?? []).find((p) => p.id === id) : undefined;
   const site = kind === 'site' ? (sites ?? []).find((s) => s.id === id) : undefined;
-  const subject = party?.name ?? site?.name;
+  const other = kind === 'firm' ? firms.find((f) => f.id === id) : undefined;
+  const subject = party?.name ?? site?.name ?? other?.name;
+  // A firm that bills us reads like a vendor; one we bill, like a client.
+  const side = (party?.kind ?? (other ? (mayBill(links, other.id, firm.id) && !mayBill(links, firm.id, other.id) ? 'vendor' : 'client') : 'site')) as 'vendor' | 'client' | 'site';
   const monthLink = (shift: number) => {
     const m = monthOf(from || todayInIndia(), shift);
     return `/ledger?of=${encodeURIComponent(of)}&from=${m.from}&to=${m.to}`;
@@ -65,6 +73,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
         <SearchSelect id="ledger-of" name="of" defaultValue={of} required placeholder={t('ledger.pick')} options={[
           ...(parties ?? []).map((p) => ({ value: `party:${p.id}`, label: p.name, group: t(`ledger.groups.${p.kind as 'vendor' | 'client'}`) })),
           ...(sites ?? []).map((x) => ({ value: `site:${x.id}`, label: x.name, group: t('ledger.groups.site') })),
+          ...firms.map((f) => ({ value: `firm:${f.id}`, label: f.name, group: t('ledger.groups.firm') })),
         ]} />
       </div>
       <div className="field">
@@ -114,7 +123,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
         <p className="card empty">{of ? t('ledger.notFound') : t('ledger.hint')}</p>
       ) : (
         <Suspense key={`${of}/${from}/${to}`} fallback={<div className="skeleton" role="status" aria-label={t('common.loading')}><span className="sk sk-table" /></div>}>
-          <Statement firm={firm} id={id} party={party} site={site} subject={subject} from={from} to={to} names={names} superadmin={superadmin} />
+          <Statement firm={firm} id={id} side={side} other={Boolean(other)} site={site} subject={subject} from={from} to={to} names={names} superadmin={superadmin} />
         </Suspense>
       )}
     </>
@@ -122,11 +131,13 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
 }
 
 /** The statement itself: its rows, opening, totals and closing. Streamed in under the picker. */
-async function Statement({ firm, id, party, site, subject, from, to, names: loading, superadmin }: {
+async function Statement({ firm, id, side, other, site, subject, from, to, names: loading, superadmin }: {
   superadmin: boolean;
   firm: { id: string; name: string };
   id: string;
-  party?: { kind: string };
+  side: 'vendor' | 'client' | 'site';
+  /** Another of our firms: its account with this one. */
+  other: boolean;
   site?: { id: string };
   subject: string;
   from: string;
@@ -135,12 +146,26 @@ async function Statement({ firm, id, party, site, subject, from, to, names: load
 }) {
   const [db, names, t] = await Promise.all([createClient(), loading, getTranslations()]);
   let rows: Line[] = [];
-  if (party?.kind === 'vendor') {
+  if (other) {
+    // The account between the two firms: above zero they owe us (debit), below zero we owe them (credit).
+    const { data, error } = await db.from('firm_rows').select('*').eq('firm_id', firm.id).eq('counter_firm_id', id)
+      .order('position').returns<FirmRow[]>();
+    if (error) throw new Error(error.message);
+    rows = (data ?? []).map((r) => {
+      const amount = Number(r.amount_paise);
+      return {
+        ...base({ ...r, status: 'verified' }),
+        detail: named(r.party_id && names.parties.get(r.party_id), r.site_id && names.sites.get(r.site_id), r.money_account_id && names.accounts.get(r.money_account_id)),
+        debit: Math.max(amount, 0),
+        credit: Math.max(-amount, 0),
+      };
+    });
+  } else if (side === 'vendor') {
     const { data, error } = await db.from('party_rows').select('*').eq('firm_id', firm.id).eq('party_id', id)
       .order('entry_date').order('serial').returns<VendorRow[]>();
     if (error) throw new Error(error.message);
     rows = vendorLines(data ?? [], names);
-  } else if (party?.kind === 'client') {
+  } else if (side === 'client') {
     const { data, error } = await db.from('client_rows').select('*').eq('firm_id', firm.id).eq('party_id', id)
       .order('entry_date').order('serial').returns<ClientRow[]>();
     if (error) throw new Error(error.message);
@@ -160,7 +185,6 @@ async function Statement({ firm, id, party, site, subject, from, to, names: load
   }
 
   const s = buildStatement(rows, from, to);
-  const side = party?.kind ?? 'site';
   const drCr = (paise: number) => (paise === 0 ? showPaise(0) : `${showPaise(Math.abs(paise))} ${paise > 0 ? t('ledger.dr') : t('ledger.cr')}`);
   // Dr/Cr alone does not say who owes whom, so a vendor's or client's balance also says it in words and colour.
   // In both, a debit balance is money we get: extra paid to a vendor, or what a client still owes.

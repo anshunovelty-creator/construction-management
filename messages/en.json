@@ -383,7 +383,8 @@
     "left_before_start": "They cannot leave before their salary starts. Check both dates.",
     "is_firm": "This is one of our own firms. Its bills and payments go in its account between firms: open it from Parties or Clients, under Our other firms.",
     "serial_mismatch": "Type the entry’s number exactly as shown.",
-    "change_reason": "Write why the entry is changed."
+    "change_reason": "Write why the entry is changed.",
+    "bill_no_needed": "Type the bill number, as on the bill."
   },
   "common": {
     "unsaved": "What you typed is not saved yet. Leave without saving?",
@@ -1426,7 +1427,8 @@
     "groups": {
       "vendor": "Vendors",
       "client": "Clients",
-      "site": "Sites"
+      "site": "Sites",
+      "firm": "Our other firms"
     },
     "from": "From",
     "to": "To",
@@ -2116,7 +2118,11 @@
     },
     "ourFirms": "Our other firms",
     "ourFirm": "Our firm",
-    "bothBooks": "Goes into both firms’ books as one entry"
+    "bothBooks": "Goes into both firms’ books as one entry",
+    "ourFirmOf": "In {firm}’s books",
+    "more": "More",
+    "left": "Left: {amount}",
+    "full": "Full"
   },
   "backup": {
     "title": "Backup",

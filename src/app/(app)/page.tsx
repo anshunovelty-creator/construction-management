@@ -128,7 +128,7 @@ export default async function PartyIndexPage() {
         </>
       )}
 
-      <OurFirms db={db} firm={firm} />
+      <OurFirms db={db} firm={firm} side="party" />
 
       <form action="/party" className="open-other card">
         <label htmlFor="open-id">{t('party.openOther')}</label>

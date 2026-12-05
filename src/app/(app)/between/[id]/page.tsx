@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { AutoForm } from '@/components/auto-form';
 import { FirmPopup } from '@/components/firm-popup';
-import { Icon } from '@/components/icons';
 import { ListLink } from '@/components/list-link';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { PrintButton } from '@/components/print-button';
@@ -13,10 +12,10 @@ import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { lastMonth, salaryPeriod } from '@/lib/wages';
 import { loadNames, showDate, todayInIndia } from '../../entries/data';
-import { showMonth } from '../../labour/data';
 import { loadChoices } from '../../masters/options';
 import { loadAccounts, loadPeople } from '../../bankbook/data';
 import { postBetween } from '../actions';
+import { Stat } from '../../party/shared';
 import { linked, loadFirms, loadLinks, mayBill, type FirmRow } from '../data';
 
 /** The running account of the working firm with another of our firms, a month at a time. */
@@ -37,13 +36,12 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(asked.month ?? '') ? asked.month! : null;
   const { from, to } = month ? salaryPeriod({ month }, today) : { from: null, to: today };
   const account = () => db.from('firm_rows').select('*').eq('firm_id', firm.id).eq('counter_firm_id', id);
+  // ponytail: the whole account is read at once (its totals need every line); page it if a pair ever passes 1000 lines.
   // Adding needs both firms, as it lands in both books.
   const both = working.firms.some((f) => f.id === id);
   const bill = getEntryForm('client-bill')!.fields;
-  const [{ data, error }, { data: before }, { data: newest }, names, people, theirs, accounts, choices, { data: machines }] = await Promise.all([
-    (from ? account().gte('entry_date', from).lte('entry_date', to) : account()).order('position').returns<FirmRow[]>(),
-    from ? account().lt('entry_date', from).order('position', { ascending: false }).limit(1).maybeSingle<FirmRow>() : { data: null },
-    account().order('position', { ascending: false }).limit(1).maybeSingle<FirmRow>(),
+  const [{ data, error }, names, people, theirs, accounts, choices, { data: machines }] = await Promise.all([
+    account().order('position').returns<FirmRow[]>(),
     loadNames(db),
     both ? loadPeople(db, firm.id) : null,
     both ? loadPeople(db, id) : null,
@@ -52,12 +50,27 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
     both ? db.from('machines').select('name').eq('is_active', true).order('name') : { data: [] as { name: string }[] },
   ]);
   if (error) throw new Error(error.message);
-  const rows = (data ?? []).map((r) => ({ ...r, amount: Number(r.amount_paise), balance: Number(r.balance_paise) }));
+  const all = (data ?? []).map((r) => ({ ...r, amount: Number(r.amount_paise), balance: Number(r.balance_paise) }));
+  const rows = from ? all.filter((r) => r.entry_date >= from && r.entry_date <= to) : all;
   const moved = rows.filter((r) => r.entry_type !== 'opening');
-  const start = Number(before?.balance_paise ?? 0) + (rows.find((r) => r.entry_type === 'opening')?.amount ?? 0);
+  const before = from ? all.filter((r) => r.entry_date < from).at(-1) : undefined;
+  const start = (before?.balance ?? 0) + (rows.find((r) => r.entry_type === 'opening')?.amount ?? 0);
   const given = moved.reduce((s, r) => s + Math.max(r.amount, 0), 0);
   const got = moved.reduce((s, r) => s + Math.max(-r.amount, 0), 0);
-  const now = Number(newest?.balance_paise ?? 0);
+  const now = all.at(-1)?.balance ?? 0;
+
+  // Laid out like a party's page when they bill us, like a client's when we bill them (Setup → Firms: who bills whom);
+  // billing both ways, by which way the account stands now. Above zero they owe us.
+  const theyBill = mayBill(links, id, firm.id);
+  const weBill = mayBill(links, firm.id, id);
+  const asParty = theyBill && (!weBill || now < 0);
+  const opened = all.filter((r) => r.entry_type === 'opening').reduce((s, r) => s + r.amount, 0);
+  const out = all.filter((r) => r.entry_type !== 'opening');
+  const allGiven = out.reduce((s, r) => s + Math.max(r.amount, 0), 0) + Math.max(opened, 0);
+  const allGot = out.reduce((s, r) => s + Math.max(-r.amount, 0), 0) + Math.max(-opened, 0);
+  // Party: what they billed (or gave) us, less what we paid; client: what we billed, less what came back.
+  const figures = asParty ? { total: allGot, paid: allGiven, left: -now } : { total: allGiven, paid: allGot, left: now };
+  const side = asParty ? 'party' : 'client';
   const words = (due: number) => (due === 0 ? t('between.settled') : `${t('between.owes', { debtor: due > 0 ? them.name : firm.name, creditor: due > 0 ? firm.name : them.name })} ${showPaise(Math.abs(due))}`);
   const tone = (due: number) => (due > 0 ? ' plus' : due < 0 ? ' minus' : '');
   const monthChip = (m: string | null, label: string) => <Link href={`/between/${id}${m ? `?month=${m}` : ''}`} className={`chip${m === month ? ' on' : ''}`}>{label}</Link>;
@@ -70,29 +83,44 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
   return (
     <>
       <CollapsiblePageHeader
-        back={{ href: '/', label: t('nav.parties') }}
-        title={t('between.pairTitle', { firm: them.name })}
-        short={them.name}
-        subtitle={firm.name}
-        actions={<PrintButton label={t('ledger.print')} />}
+        back={{ href: asParty ? '/' : '/clients', label: t(asParty ? 'nav.parties' : 'nav.clients') }}
+        title={them.name}
+        subtitle={<>{t('between.ourFirmOf', { firm: firm.name })} <span className="pill common small-pill">{t('between.ourFirm')}</span></>}
+        actions={<>
+          <Link href={`/ledger?of=firm:${id}`} className="btn ghost small">{t('nav.ledger')}</Link>
+          {both && profile.role === 'owner' && <Link href={`/between/${id}/opening`} className="btn ghost small">{t('bankbook.buttons.opening')}</Link>}
+          {both && rentTo && <Link href="/labour/supplied" className="btn ghost small">{t('between.labourSupplied')}</Link>}
+          <PrintButton label={t('ledger.print')} />
+        </>}
         bar={<>
-          <span className="cph-context"><b>{month ? showMonth(month) : t('ledger.allTransactions')}</b></span>
-          <span className="cph-figure"><b className={now < 0 ? 'owe' : undefined}>{words(now)}</b></span>
+          <span className="cph-figure"><span className="cph-figure-label">{t(figures.left < 0 ? `${side}.statuses.extra` : `${side}.balance`)}</span> <b className={figures.left < 0 ? 'done' : asParty && figures.left > 0 ? 'owe' : undefined} data-cph-to="balance">{showPaise(Math.abs(figures.left))}</b></span>
+          {both && (() => {
+            const popup = { us: { id: firm.id, name: firm.name, accounts: of(firm.id), parties: people!.out }, them: { id, name: them.name, accounts: of(id), parties: theirs!.out },
+              sites: choices.sites ?? [], gstRates: choices.gstRates ?? [], tdsRates: choices.tdsRates ?? [], machines: (machines ?? []).map((m) => m.name as string),
+              rentTo, bills: { theyBilled: theyBill, weBilled: weBill }, today, save: postBetween.bind(null, firm.id, id) };
+            const billKind = asParty ? 'theyBilled' as const : 'weBilled' as const;
+            return (
+              <div className="quick-add no-print"><div className="quick-buttons">
+                {(asParty ? theyBill : weBill) && <FirmPopup {...popup} only={billKind} button={{ label: `＋ ${t('quick.addBill')}`, icon: 'more', className: 'btn big navy' }} />}
+                <FirmPopup {...popup} only={asParty ? 'gave' : 'took'} left={Math.max(figures.left, 0)}
+                  button={{ label: t(asParty ? 'party.receive.button' : 'client.receive.button'), icon: asParty ? 'payOut' : 'receive' }} />
+                <FirmPopup {...popup} button={{ label: t('between.more'), icon: 'more', className: 'btn big ghost' }} />
+              </div></div>
+            );
+          })()}
         </>}
       >
-        <p className={`banner${now < 0 ? ' bad' : ''}`}><span><strong>{t('between.nowTitle')}</strong> {words(now)}</span></p>
-
-        {both ? (
-          <div className="quick-add no-print"><div className="quick-buttons">
-            <FirmPopup us={{ id: firm.id, name: firm.name, accounts: of(firm.id), parties: people!.out }}
-              them={{ id, name: them.name, accounts: of(id), parties: theirs!.out }}
-              sites={choices.sites ?? []} gstRates={choices.gstRates ?? []} tdsRates={choices.tdsRates ?? []}
-              machines={(machines ?? []).map((m) => m.name as string)} rentTo={rentTo}
-              bills={{ theyBilled: mayBill(links, id, firm.id), weBilled: mayBill(links, firm.id, id) }} today={today} save={postBetween.bind(null, firm.id, id)} />
-            {profile.role === 'owner' && <Link href={`/between/${id}/opening`} className="btn big ghost">{t('bankbook.buttons.opening')}</Link>}
-            {rentTo && <Link href="/labour/supplied" className="btn big ghost">{t('between.labourSupplied')}</Link>}
-          </div></div>
-        ) : <p className="hint no-print">{t('between.needBoth', { firm: them.name })}</p>}
+        {/* As on a party's or client's page: total, less paid or received, is what is left. */}
+        <div className="calc three" aria-label={t('party.summary')}>
+          <Stat label={t(asParty ? 'party.total' : 'client.total')} value={showPaise(figures.total)} />
+          <span className="op" aria-hidden="true">−</span>
+          <Stat label={t(asParty ? 'party.paid' : 'client.received')} value={showPaise(figures.paid)} tone="done" />
+          <span className="op" aria-hidden="true">=</span>
+          {figures.left < 0
+            ? <Stat label={t(`${side}.statuses.extra`)} value={showPaise(-figures.left)} tone="done" morph="balance" />
+            : <Stat label={t(`${side}.balance`)} value={showPaise(figures.left)} tone={figures.left > 0 ? (asParty ? 'owe' : 'due') : 'done'} morph="balance" />}
+        </div>
+        {!both && <p className="hint no-print">{t('between.needBoth', { firm: them.name })}</p>}
 
         <div className="card report-bar salary-bar no-print">
           <nav className="filters" aria-label={t('salary.month')}>

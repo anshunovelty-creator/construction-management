@@ -2,20 +2,23 @@ import { ListLink as Link } from '@/components/list-link';
 import { getTranslations } from 'next-intl/server';
 import { ListLink } from '@/components/list-link';
 import { sameName } from '@/lib/delete';
-import { showPaise } from '@/lib/money';
 import type { createClient } from '@/lib/supabase/server';
-import { linked, loadDues, loadFirms, loadLinks } from './data';
+import { BalanceCell } from '../party/shared';
+import { linked, loadDues, loadFirms, loadLinks, mayBill } from './data';
 
 /**
- * Our other firms on the Parties and Clients pages, with what the working firm owes each or is owed by it. One running
- * account per pair, so it is said once; the pages add it to Remaining to pay / to receive (`firmsDue`).
+ * Our other firms on the Parties and Clients pages (owner decision 2026-12-05): under Parties a firm that bills us (Setup →
+ * Firms) or that we owe; under Clients one we bill or that owes us, so the rows match what the pages add to Remaining to
+ * pay / to receive (`firmsDue`). A firm opens its page, laid out like a party's or a client's.
  */
-export async function OurFirms({ db, firm }: { db: Awaited<ReturnType<typeof createClient>>; firm: { id: string; name: string } }) {
+export async function OurFirms({ db, firm, side }: { db: Awaited<ReturnType<typeof createClient>>; firm: { id: string; name: string }; side: 'party' | 'client' }) {
   const [t, firms, dues, links, { data: kept }] = await Promise.all([
     getTranslations(), loadFirms(db), loadDues(db), loadLinks(db),
     db.from('parties').select('id, name').in('kind', ['vendor', 'client']).eq('is_active', true),
   ]);
-  const others = firms.filter((f) => f.id !== firm.id && linked(links, firm.id, f.id));
+  const dueOf = (id: string) => dues.get(`${firm.id}/${id}`) ?? 0;
+  const others = firms.filter((f) => f.id !== firm.id && linked(links, firm.id, f.id)
+    && (side === 'party' ? mayBill(links, f.id, firm.id) || dueOf(f.id) < 0 : mayBill(links, firm.id, f.id) || dueOf(f.id) > 0));
   if (others.length === 0) return null;
   // A firm kept as a party too would be counted outside the account between firms.
   const twice = (kept ?? []).filter((p) => firms.some((f) => sameName(f.name, p.name)));
@@ -28,18 +31,15 @@ export async function OurFirms({ db, firm }: { db: Awaited<ReturnType<typeof cre
       ))}
       <div className="card table-wrap flush">
         <table className="ledger clickable">
-          <thead><tr><th>{t('between.ourFirms')}</th><th className="num">{t('party.balance')}</th><th className="num">{t('client.balance')}</th></tr></thead>
+          <thead><tr><th>{t('between.ourFirms')}</th><th className="num">{t(side === 'party' ? 'party.balance' : 'client.balance')}</th></tr></thead>
           <tbody>
-            {others.map((o) => {
-              const due = dues.get(`${firm.id}/${o.id}`) ?? 0;
-              return (
-                <tr key={o.id}>
-                  <td><ListLink href={`/between/${o.id}`} className="party-link">{o.name}</ListLink></td>
-                  <td className={`num strong${due < 0 ? ' minus' : ' muted'}`}>{due < 0 ? showPaise(-due) : '–'}</td>
-                  <td className={`num strong${due > 0 ? ' plus' : ' muted'}`}>{due > 0 ? showPaise(due) : '–'}</td>
-                </tr>
-              );
-            })}
+            {others.map((o) => (
+              <tr key={o.id}>
+                <td><ListLink href={`/between/${o.id}`} className="party-link">{o.name}</ListLink> <span className="pill common small-pill">{t('between.ourFirm')}</span></td>
+                {/* A party's balance is above zero when we owe it; a client's when it owes us. */}
+                <BalanceCell paise={side === 'party' ? -dueOf(o.id) : dueOf(o.id)} t={t} side={side} />
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

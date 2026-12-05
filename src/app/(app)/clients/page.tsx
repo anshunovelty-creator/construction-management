@@ -131,7 +131,7 @@ export default async function ClientIndexPage() {
         </>
       )}
 
-      <OurFirms db={db} firm={firm} />
+      <OurFirms db={db} firm={firm} side="client" />
 
       <form action="/client" className="open-other card">
         <label htmlFor="open-id">{t('client.openOther')}</label>

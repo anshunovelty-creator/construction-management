@@ -19,7 +19,7 @@ const HEADS = COST_HEADS.filter((h) => h !== 'staff');
 interface Side { id: string; name: string; accounts: PopupAccount[]; parties: PopupPerson[] }
 
 /** One movement between the working firm and another of our firms, from their running account's page. */
-export function FirmPopup({ us, them, sites, gstRates, tdsRates, machines, rentTo, bills, today, save }: {
+export function FirmPopup({ us, them, sites, gstRates, tdsRates, machines, rentTo, bills, today, save, only, button, left }: {
   us: Side;
   them: Side;
   sites: Choice[];
@@ -32,11 +32,17 @@ export function FirmPopup({ us, them, sites, gstRates, tdsRates, machines, rentT
   bills: { theyBilled: boolean; weBilled: boolean };
   today: string;
   save: (entryId: string, kind: BetweenKind, cells: Record<string, string>) => Promise<Saved | FormState>;
+  /** One kind only, as a party's "+ Add bill" or "Pay": no choice of what happened. */
+  only?: BetweenKind;
+  /** The button that opens it: its words, icon and look. Default: "+ Add", every kind. */
+  button?: { label: string; icon?: 'plus' | 'payOut' | 'receive' | 'more'; className?: string };
+  /** What is left to pay or receive, offered as "Full" on a payment. */
+  left?: number;
 }) {
   const t = useTranslations();
   const dialog = useRef<HTMLDialogElement>(null);
   const entryId = useRef('');
-  const kinds: BetweenKind[] = [...(['theyBilled', 'weBilled'] as const).filter((k) => bills[k]), 'gave', 'took', 'wePaid', 'theyPaid', ...(rentTo ? ['rent' as const] : [])];
+  const kinds: BetweenKind[] = only ? [only] : [...(['theyBilled', 'weBilled'] as const).filter((k) => bills[k]), 'gave', 'took', 'wePaid', 'theyPaid', ...(rentTo ? ['rent' as const] : [])];
   const [kind, setKind] = useState<BetweenKind>(kinds[0]!);
   const [text, setText] = useState('');
   const [date, setDate] = useState(today);
@@ -50,7 +56,10 @@ export function FirmPopup({ us, them, sites, gstRates, tdsRates, machines, rentT
   const other = payer === us ? them : us;
   const transfer = kind === 'gave' || kind === 'took';
   const billed = kind === 'theyBilled' || kind === 'weBilled';
-  const ready = paise > 0 && (billed ? Boolean(cells.site && cells.head) : kind === 'rent' ? Boolean(cells.site) : transfer ? Boolean(cells.from && cells.to) : Boolean(cells.from && cells.party));
+  // A bill (or machine rent) carries its bill number, like a party's bill.
+  const isBill = billed || kind === 'rent';
+  const ready = paise > 0 && (!isBill || Boolean(cells.reference?.trim()))
+    && (billed ? Boolean(cells.site && cells.head) : kind === 'rent' ? Boolean(cells.site) : transfer ? Boolean(cells.from && cells.to) : Boolean(cells.from && cells.party));
 
   const pickKind = (k: BetweenKind) => {
     setKind(k);
@@ -96,16 +105,17 @@ export function FirmPopup({ us, them, sites, gstRates, tdsRates, machines, rentT
     </div>
   );
   const names = { us: us.name, them: them.name };
+  const title = only ? t(`between.kinds.${only}`, names) : t('between.popupTitle', names);
   const party = other.parties.find((p) => p.id === cells.party);
 
   return (
     <>
-      <button type="button" className="btn big" aria-haspopup="dialog" onClick={() => { if (saved) startNext(); dialog.current?.showModal(); }}>
-        <Icon name="plus" /> {t('between.add')}
+      <button type="button" className={button?.className ?? 'btn big'} aria-haspopup="dialog" onClick={() => { if (saved) startNext(); dialog.current?.showModal(); }}>
+        {button?.icon === 'more' ? null : <Icon name={button?.icon ?? 'plus'} />} {button?.label ?? t('between.add')}
       </button>
-      <dialog ref={dialog} className="card quick-dialog rcv" aria-label={t('between.popupTitle', names)} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
+      <dialog ref={dialog} className="card quick-dialog rcv" aria-label={title} onClick={(e) => e.target === dialog.current && dialog.current.close()}>
         <div className="quick-card-head">
-          <h2>{t('between.popupTitle', names)}</h2>
+          <h2>{title}</h2>
           <button type="button" className="btn ghost small" onClick={() => dialog.current?.close()}>{t('quick.close')}</button>
         </div>
         {saved ? (
@@ -123,7 +133,21 @@ export function FirmPopup({ us, them, sites, gstRates, tdsRates, machines, rentT
         ) : (
           <form onSubmit={submit} className="rcv-form">
             <AmountBox text={text} setText={setText} label={t('party.amount')} />
-            <fieldset className="rcv-group">
+            {left !== undefined && left > 0 && (
+              <p className="hint">
+                {t('between.left', { amount: showPaise(left) })}{' '}
+                <button type="button" className="chip" onClick={() => setText(String(left / 100))}>{t('between.full')}</button>
+              </p>
+            )}
+            {isBill && (
+              <div className="field">
+                <label>
+                  <span>{t('fields.bill_no')}</span>
+                  <input type="text" autoComplete="off" required value={cells.reference ?? ''} onChange={(e) => set('reference', e.target.value)} />
+                </label>
+              </div>
+            )}
+            {!only && <fieldset className="rcv-group">
               <legend>{t('between.what')}</legend>
               <div className="rcv-tiles">
                 {kinds.map((k) => (
@@ -133,7 +157,7 @@ export function FirmPopup({ us, them, sites, gstRates, tdsRates, machines, rentT
                   </label>
                 ))}
               </div>
-            </fieldset>
+            </fieldset>}
             {billed ? (
               <>
                 <div className="rcv-notes">
@@ -181,10 +205,10 @@ export function FirmPopup({ us, them, sites, gstRates, tdsRates, machines, rentT
             )}
             <DateBox date={date} setDate={setDate} today={today} label={t('fields.entry_date')} />
             <div className="rcv-notes">
-              <label>
+              {!isBill && <label>
                 <span>{t('party.reference')} <span className="optional">{t('common.optional')}</span></span>
                 <input type="text" autoComplete="off" value={cells.reference ?? ''} onChange={(e) => set('reference', e.target.value)} />
-              </label>
+              </label>}
               <label>
                 <span>{t('party.remarks')} <span className="optional">{t('common.optional')}</span></span>
                 <input type="text" autoComplete="off" value={cells.narration ?? ''} onChange={(e) => set('narration', e.target.value)} />
