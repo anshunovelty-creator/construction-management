@@ -26,5 +26,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // The app's own files (service worker, manifest, icons) are open to everyone: a phone fetches them before signing in.
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|sw\\.js$|manifest\\.webmanifest$|icon/|apple-icon|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  // cron/ is Vercel Cron: it signs in with nobody and checks CRON_SECRET itself.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|cron/|sw\\.js$|manifest\\.webmanifest$|icon/|apple-icon|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
 };

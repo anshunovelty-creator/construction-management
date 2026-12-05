@@ -1,5 +1,17 @@
 {
   "framework": "nextjs",
-  "regions": ["bom1"],
-  "git": { "deploymentEnabled": { "feat/bank-cash": false } }
+  "regions": [
+    "bom1"
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feat/bank-cash": false
+    }
+  },
+  "crons": [
+    {
+      "path": "/cron/backup",
+      "schedule": "30 17 * * *"
+    }
+  ]
 }

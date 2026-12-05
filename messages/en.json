@@ -2136,7 +2136,18 @@
     "technical": "Technical copy",
     "technicalHint": "Every table exactly as the app stores it, for putting the app back if its data is ever lost. It is not meant for reading; use the ledger book above for that.",
     "technicalDownload": "Download technical copy",
-    "topTitle": "Download everything as one Excel file (the ledger book)"
+    "topTitle": "Download everything as one Excel file (the ledger book)",
+    "auto": {
+      "title": "Automatic backup",
+      "hint": "Every night at about 11 pm the ledger book and the technical copy are saved to Google Drive, folder \"Construction ledger backups\". Every Sunday they are also emailed to the addresses below. If a backup fails, a warning is emailed instead.",
+      "mailTo": "Send the weekly email to",
+      "placeholder": "One email address per line",
+      "save": "Save",
+      "saved": "Saved.",
+      "bad": "One of these is not an email address. Check it and save again.",
+      "error": "Could not save. Try again.",
+      "nobody": "only the sending account (set by the super-admin)"
+    }
   },
   "flow": {
     "title": "Where the money went",
