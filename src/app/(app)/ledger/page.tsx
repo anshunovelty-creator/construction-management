@@ -4,6 +4,7 @@ import { ListLink } from '@/components/list-link';
 import { SearchSelect } from '@/components/search-select';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { buildStatement } from '@/lib/ledger/statement';
+import { base, clientLines, named, vendorLines, type ClientRow, type LedgerLine as Line, type SiteRow, type VendorRow } from '@/lib/ledger/party-lines';
 import { showPaise, roundOffSmall } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { loadNames, showDate, todayInIndia } from '../entries/data';
@@ -14,36 +15,6 @@ import { Icon } from '@/components/icons';
 import { ListLink as Link } from '@/components/list-link';
 import { EntryMenu } from '@/components/entry-menu';
 import { CHANGEABLE } from '@/lib/delete';
-
-interface Line {
-  entry_id: string;
-  serial: string;
-  entry_type: string;
-  date: string;
-  status: string;
-  reference: string;
-  /** Where the money went or came from, already named: a site, an account, a party, items. */
-  detail: string[];
-  narration: string;
-  debit: number;
-  credit: number;
-  common?: boolean;
-}
-
-/** Columns every ledger view shares. */
-interface ViewRow {
-  entry_id: string; serial: string; entry_type: string; entry_date: string; status: string; reference: string; narration: string;
-}
-type VendorRow = ViewRow & { amount_paise: string | number; site_id: string | null; money_account_id: string | null; item_names: string | null };
-type ClientRow = ViewRow & {
-  receivable_paise: string | number; gross_paise: string | number; gst_paise: string | number; site_id: string | null; money_account_id: string | null;
-};
-type SiteRow = ViewRow & { cost_paise: string | number; billed_paise: string | number; firm_id: string | null; party_id: string | null; item_names: string | null };
-
-const base = (r: ViewRow) => ({
-  entry_id: r.entry_id, serial: r.serial, entry_type: r.entry_type, date: r.entry_date, status: r.status, reference: r.reference, narration: r.narration,
-});
-const named = (...bits: (string | null | undefined)[]) => bits.filter((b): b is string => !!b);
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** The first and last day of the month `shift` months from the one `date` falls in. */
@@ -168,44 +139,12 @@ async function Statement({ firm, id, party, site, subject, from, to, names: load
     const { data, error } = await db.from('party_rows').select('*').eq('firm_id', firm.id).eq('party_id', id)
       .order('entry_date').order('serial').returns<VendorRow[]>();
     if (error) throw new Error(error.message);
-    rows = (data ?? []).map((r) => {
-      const amount = Number(r.amount_paise);
-      const paid = r.entry_type === 'vendor_payment';
-      return {
-        ...base(r),
-        detail: named(r.site_id && names.sites.get(r.site_id), r.money_account_id && names.accounts.get(r.money_account_id), r.item_names),
-        // From our books: a bill is owed to the vendor (credit), a payment clears it (debit).
-        debit: paid ? amount : 0,
-        credit: paid ? 0 : amount,
-      };
-    });
+    rows = vendorLines(data ?? [], names);
   } else if (party?.kind === 'client') {
     const { data, error } = await db.from('client_rows').select('*').eq('firm_id', firm.id).eq('party_id', id)
       .order('entry_date').order('serial').returns<ClientRow[]>();
     if (error) throw new Error(error.message);
-    rows = (data ?? []).map((r) => {
-      const due = Number(r.receivable_paise);
-      // client_rows' gross includes GST.
-      const gst = Number(r.gst_paise);
-      const gross = Number(r.gross_paise) - gst;
-      return {
-        ...base(r),
-        detail: named(
-          r.site_id && names.sites.get(r.site_id),
-          r.money_account_id && names.accounts.get(r.money_account_id),
-          r.entry_type === 'client_bill'
-            ? [
-              t('ledger.bill.gross', { amount: showPaise(gross) }),
-              gst > 0 && t('ledger.bill.gst', { amount: showPaise(gst) }),
-              gross + gst > due && t('ledger.bill.cut', { amount: showPaise(gross + gst - due) }),
-            ].filter(Boolean).join(' ')
-            : null,
-        ),
-        // A bill (net of what the client cut) is owed to us (debit); money received clears it (credit).
-        debit: Math.max(due, 0),
-        credit: Math.max(-due, 0),
-      };
-    });
+    rows = clientLines(data ?? [], names, t);
   } else if (site) {
     // Costs paid from owner or supervisor cash belong to no firm; they are this site's too, marked "common".
     const { data, error } = await db.from('site_rows').select('*').eq('site_id', id).or(`firm_id.eq.${firm.id},firm_id.is.null`)
