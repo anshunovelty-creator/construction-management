@@ -13,14 +13,17 @@ const RELOADED = 'crash-reloaded-at';
  */
 export function Crash({ error, reset }: { error: Error & { digest?: string }; reset?: () => void }) {
   const fresh = NEW_VERSION.test(`${error.name} ${error.message}`);
+  // A crash in the browser (a server one carries a digest) is most often an old tab after an update, whatever words the
+  // bundler uses, so it is reloaded too, once a minute at most; a lasting fault then shows this card.
+  const reload = fresh || !error.digest;
   useEffect(() => {
     reportError(location.pathname + location.search, `${error.name}: ${error.message}`, error.digest).catch(() => {});
     const last = Number(sessionStorage.getItem(RELOADED) ?? 0);
-    if (fresh && Date.now() - last > 60_000) {
+    if (reload && Date.now() - last > 60_000) {
       sessionStorage.setItem(RELOADED, String(Date.now()));
       location.reload();
     }
-  }, [error, fresh]);
+  }, [error, reload]);
 
   return (
     <div className="card" role="alert" style={{ maxWidth: 560, margin: '48px auto', padding: 24 }}>

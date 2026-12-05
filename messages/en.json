@@ -2186,6 +2186,7 @@
       "no_labour_firm": "Say which firm runs Labour payment first: tick it on that firm in Setup → Firms.",
       "unplaced": "Some workers have days with no place. Save their places first.",
       "need_both": "You need both firms to confirm this. Ask the owner.",
+      "not_linked": "This firm is not set to be billed by the labour firm. Switch it on in Setup → Firms (who bills whom).",
       "not_saved": "That could not be saved. Please try again."
     }
   },

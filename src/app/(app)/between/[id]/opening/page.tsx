@@ -8,7 +8,7 @@ import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { showDate, todayInIndia } from '../../../entries/data';
 import { saveFirmOpening } from '../../actions';
-import { loadFirms, type FirmRow } from '../../data';
+import { linked, loadFirms, loadLinks, type FirmRow } from '../../data';
 import { SubmitButton } from '@/components/submit-button';
 
 const ERRORS = new Set(['date', 'amount', 'reason', 'side']);
@@ -18,8 +18,9 @@ export default async function FirmOpeningPage({ params, searchParams }: { params
   await requireProfile('owner');
   const [{ id }, { error }, working, t] = await Promise.all([params, searchParams, getWorkingFirm(), getTranslations()]);
   const db = await createClient();
-  const them = (await loadFirms(db)).find((f) => f.id === id);
-  if (!working || !them || them.id === working.firm.id) notFound();
+  const [firms, links] = await Promise.all([loadFirms(db), loadLinks(db)]);
+  const them = firms.find((f) => f.id === id);
+  if (!working || !them || them.id === working.firm.id || !linked(links, working.firm.id, id)) notFound();
   const { firm } = working;
   const { data: opening } = await db.from('firm_rows').select('*').eq('firm_id', firm.id).eq('counter_firm_id', id).eq('entry_type', 'opening').maybeSingle<FirmRow>();
   const amount = Number(opening?.amount_paise ?? 0);

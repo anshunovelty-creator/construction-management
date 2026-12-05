@@ -103,6 +103,8 @@ export async function saveFirmOpening(firmId: string, counterId: string, data: F
   const side = text(data, 'side');
   if (side !== 'them' && side !== 'us') fail('side');
   const db = await createClient();
+  // Only linked firms keep an account together (Setup → Firms), so only they have an opening balance.
+  if (!linked(await loadLinks(db), firmId, counterId)) fail('not_linked');
   const old = await openingOf(db, firmId, counterId);
   const reason = text(data, 'reason');
   if (old && !reason) fail('reason');

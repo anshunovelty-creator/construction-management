@@ -9,7 +9,7 @@ import { firmSupply } from '@/lib/ledger/posting/firms';
 import { percentOf } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { todayInIndia } from '../../entries/data';
-import { loadFirms } from '../../between/data';
+import { loadFirms, loadLinks, mayBill } from '../../between/data';
 import { daysInMonth } from '@/lib/wages';
 import { loadConfirmed, loadSupplied } from './data';
 
@@ -78,7 +78,7 @@ export async function confirmSupplied(month: string, data: FormData): Promise<vo
   const today = todayInIndia();
   if (!MONTH.test(month) || month > today.slice(0, 7)) fail('date');
   const [db, words] = await Promise.all([createClient(), getTranslations()]);
-  const [{ workers, places }, firms, confirmed, working] = await Promise.all([loadSupplied(db, month), loadFirms(db), loadConfirmed(db, month), getWorkingFirm()]);
+  const [{ workers, places }, firms, confirmed, working, links] = await Promise.all([loadSupplied(db, month), loadFirms(db), loadConfirmed(db, month), getWorkingFirm(), loadLinks(db)]);
   const supplier = firms.find((f) => f.runs_labour);
   if (!supplier) return fail('no_labour_firm');
   const mine = new Set(working?.firms.map((f) => f.id));
@@ -102,6 +102,11 @@ export async function confirmSupplied(month: string, data: FormData): Promise<vo
     if (charged === 0 && !old) continue;
     if (!mine.has(supplier.id) || !mine.has(place.firm_id!)) {
       refused.push(`${place.name}: ${words('supplied.errors.need_both')}`);
+      continue;
+    }
+    // Labour is billed only to a firm the labour firm is linked to (Setup → Firms: who bills whom); taking it off is always allowed.
+    if (charged > 0 && place.firm_id !== supplier.id && !mayBill(links, supplier.id, place.firm_id!)) {
+      refused.push(`${place.name}: ${words('supplied.errors.not_linked')}`);
       continue;
     }
     if (charged === 0) {
