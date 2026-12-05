@@ -27,8 +27,12 @@ export const loadFirms = async (db: Db): Promise<OurFirm[]> =>
 
 /** Who bills whom between our firms (Setup → Firms): `supplier_id` may send bills to `taker_id` while it is on. */
 export interface FirmLink { id: string; supplier_id: string; taker_id: string; is_active: boolean }
-export const loadLinks = async (db: Db): Promise<FirmLink[]> =>
-  (await db.from('firm_links').select('id, supplier_id, taker_id, is_active').returns<FirmLink[]>()).data ?? [];
+export async function loadLinks(db: Db): Promise<FirmLink[]> {
+  // Failing loudly: an empty list would quietly hide every pair of firms.
+  const { data, error } = await db.from('firm_links').select('id, supplier_id, taker_id, is_active').returns<FirmLink[]>();
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
 /** `supplier` may bill `taker` now. */
 export const mayBill = (links: FirmLink[], supplier: string, taker: string): boolean =>
   links.some((k) => k.is_active && k.supplier_id === supplier && k.taker_id === taker);
