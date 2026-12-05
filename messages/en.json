@@ -39,7 +39,8 @@
     "close": "Close a month",
     "borrowed": "Borrowed money",
     "personal": "Personal expenses",
-    "charges": "Bank charges"
+    "charges": "Bank charges",
+    "backup": "Backup"
   },
   "login": {
     "title": "Sign in",
@@ -2113,6 +2114,16 @@
     "ourFirms": "Our other firms",
     "ourFirm": "Our firm",
     "bothBooks": "Goes into both firms’ books as one entry"
+  },
+  "backup": {
+    "title": "Backup",
+    "lede": "Download everything in the app as one Excel file: every firm, party, site, entry, salary, labour month and setting. Keep a copy somewhere safe, for example once a week.",
+    "download": "Download backup (Excel)",
+    "checks": "The first sheet, Checks, lists each table with its rows in the app and in the file; every line should say Yes.",
+    "pages": "To take just what one page shows, use Export at the top of that page.",
+    "export": "Export",
+    "exportTitle": "Download this page's tables as an Excel file",
+    "noTable": "Nothing to export on this page."
   },
   "flow": {
     "title": "Where the money went",

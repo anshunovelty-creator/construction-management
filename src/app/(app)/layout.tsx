@@ -1,3 +1,4 @@
+import { ExportTables } from '@/components/export-tables';
 import { ViewTransition } from 'react';
 import { ListLink as Link } from '@/components/list-link';
 import { getTranslations } from 'next-intl/server';
@@ -95,6 +96,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 <NavLink href="/close"><Icon name="check" /><span>{t('nav.close')}</span></NavLink>
                 <NavLink href="/users"><Icon name="people" /><span>{t('nav.users')}</span></NavLink>
                 <NavLink href="/history"><Icon name="history" /><span>{t('nav.history')}</span></NavLink>
+                <NavLink href="/backup"><Icon name="download" /><span>{t('nav.backup')}</span></NavLink>
                 {profile.is_superadmin && <NavLink href="/bin" section="/bin"><Icon name="trash" /><span>{t('nav.bin')}</span></NavLink>}
               </nav>
             )}
@@ -119,6 +121,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <header className="topbar">
           <div className="topbar-brand">{brand}</div>
           <div className="topbar-right">
+            {owner && <ExportTables />}
             {working && <FirmSwitch firms={working.firms} firm={working.firm} />}
             {/* The person signed in: initials that open their name, role and sign out. */}
             <details className="more account">
