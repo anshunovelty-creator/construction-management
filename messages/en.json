@@ -2089,6 +2089,17 @@
     "gotFrom": "Got from {firm}",
     "noneInMonth": "Nothing between these firms in this month.",
     "noneYet": "Nothing between these firms yet.",
+    "links": {
+      "title": "Who bills whom",
+      "hint": "A firm switched on here can send bills to the other. Two firms with nothing switched on either way do not see each other: no account, no Pay or Receive between them.",
+      "bills": "{supplier} bills {taker}",
+      "on": "On",
+      "off": "Off",
+      "switchOn": "Switch on",
+      "switchOff": "Switch off",
+      "owes": "These two firms still owe each other. Settle their account to nothing before switching off.",
+      "error": "Could not change it. Please try again."
+    },
     "openingTitle": "Opening balance: {a} and {b}",
     "openingLede": "What the two firms owed each other at the start of the day you keep it from. Type it once: it goes into both firms’ books.",
     "openingSide": "Who owes whom?",

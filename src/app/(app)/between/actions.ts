@@ -11,7 +11,7 @@ import { COST_HEADS, type EntryDraft, type MoneyAccountRef } from '@/lib/ledger/
 import { rupeesToPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { todayInIndia } from '../entries/data';
-import { loadFirms } from './data';
+import { linked, loadDues, loadFirms, loadLinks, mayBill } from './data';
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 type Saved = { id: string; serial: string };
@@ -39,6 +39,9 @@ export async function postBetween(firmId: string, counterId: string, entryId: st
   try { amountPaise = rupeesToPaise(cells.amount ?? ''); } catch { /* refused next */ }
   if (!(amountPaise > 0)) return refuse('required');
   const db = await createClient();
+  // Only linked firms deal with each other, and a bill goes only the way its link says (Setup → Firms).
+  const links = await loadLinks(db);
+  if (!linked(links, firmId, counterId)) return refuse('not_allowed');
   const note = { reference: cells.reference ?? '', narration: cells.narration ?? '' };
   let draft: EntryDraft;
   try {
@@ -47,11 +50,12 @@ export async function postBetween(firmId: string, counterId: string, entryId: st
       const head = COST_HEADS.find((h) => h === cells.head);
       if (!head || !cells.site) return refuse('required');
       const [supplierId, takerId] = kind === 'weBilled' ? [firmId, counterId] : [counterId, firmId];
+      if (!mayBill(links, supplierId, takerId)) return refuse('not_allowed');
       draft = firmSupply({ id: entryId, kind: 'firm_bill', costHead: head, supplierId, takerId, siteId: cells.site, amountPaise, gstBp: bp('gst'), tdsBp: bp('tds'), date, ...note });
     } else if (kind === 'rent') {
       const firms = await loadFirms(db);
       const supplier = firms.find((f) => f.runs_labour && (f.id === firmId || f.id === counterId));
-      if (!supplier || !cells.site) return refuse('not_allowed');
+      if (!supplier || !cells.site || !mayBill(links, supplier.id, supplier.id === firmId ? counterId : firmId)) return refuse('not_allowed');
       draft = firmSupply({
         id: entryId, kind: 'machine_rent', supplierId: supplier.id, takerId: supplier.id === firmId ? counterId : firmId, siteId: cells.site,
         amountPaise, gstBp: bp('gst'), tdsBp: bp('tds'), date, reference: note.reference,
@@ -112,4 +116,22 @@ export async function saveFirmOpening(firmId: string, counterId: string, data: F
   if (error) fail(error.message);
   revalidatePath('/', 'layout');
   redirect(`/between/${counterId}?month=${date.slice(0, 7)}`);
+}
+
+/**
+ * Switches who bills whom between two of our firms on or off (Setup → Firms, owner only). Off is refused while the two
+ * still owe each other and no link the other way keeps them together, so a hidden pair never hides money.
+ */
+export async function setFirmLink(supplierId: string, takerId: string, on: boolean): Promise<void> {
+  await requireProfile('owner');
+  if (!UUID.test(supplierId) || !UUID.test(takerId) || supplierId === takerId) redirect('/masters/firms?link=error');
+  const db = await createClient();
+  if (!on) {
+    const [links, dues] = await Promise.all([loadLinks(db), loadDues(db)]);
+    if (!mayBill(links, takerId, supplierId) && (dues.get(`${supplierId}/${takerId}`) ?? 0) !== 0) redirect('/masters/firms?link=owes');
+  }
+  const { error } = await db.from('firm_links').upsert({ supplier_id: supplierId, taker_id: takerId, is_active: on }, { onConflict: 'supplier_id,taker_id' });
+  if (error) redirect('/masters/firms?link=error');
+  revalidatePath('/', 'layout');
+  redirect('/masters/firms');
 }

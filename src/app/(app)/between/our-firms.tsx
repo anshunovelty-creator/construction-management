@@ -4,18 +4,18 @@ import { ListLink } from '@/components/list-link';
 import { sameName } from '@/lib/delete';
 import { showPaise } from '@/lib/money';
 import type { createClient } from '@/lib/supabase/server';
-import { loadDues, loadFirms } from './data';
+import { linked, loadDues, loadFirms, loadLinks } from './data';
 
 /**
  * Our other firms on the Parties and Clients pages, with what the working firm owes each or is owed by it. One running
  * account per pair, so it is said once; the pages add it to Remaining to pay / to receive (`firmsDue`).
  */
 export async function OurFirms({ db, firm }: { db: Awaited<ReturnType<typeof createClient>>; firm: { id: string; name: string } }) {
-  const [t, firms, dues, { data: kept }] = await Promise.all([
-    getTranslations(), loadFirms(db), loadDues(db),
+  const [t, firms, dues, links, { data: kept }] = await Promise.all([
+    getTranslations(), loadFirms(db), loadDues(db), loadLinks(db),
     db.from('parties').select('id, name').in('kind', ['vendor', 'client']).eq('is_active', true),
   ]);
-  const others = firms.filter((f) => f.id !== firm.id);
+  const others = firms.filter((f) => f.id !== firm.id && linked(links, firm.id, f.id));
   if (others.length === 0) return null;
   // A firm kept as a party too would be counted outside the account between firms.
   const twice = (kept ?? []).filter((p) => firms.some((f) => sameName(f.name, p.name)));

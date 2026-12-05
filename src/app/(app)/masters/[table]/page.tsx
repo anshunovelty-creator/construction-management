@@ -6,11 +6,12 @@ import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { getMaster, mayEdit, mayView, OPENING_FIELDS, type Field } from '@/lib/masters/registry';
 import { createClient } from '@/lib/supabase/server';
 import { todayInIndia } from '../../entries/data';
+import { FirmLinks } from '../../between/links';
 import { saveMaster } from '../actions';
 import { displayValue, loadChoices } from '../options';
 
-export default async function MasterListPage({ params, searchParams }: { params: Promise<{ table: string }>; searchParams: Promise<{ binned?: string }> }) {
-  const { binned } = await searchParams;
+export default async function MasterListPage({ params, searchParams }: { params: Promise<{ table: string }>; searchParams: Promise<{ binned?: string; link?: string }> }) {
+  const { binned, link } = await searchParams;
   const { table: slug } = await params;
   const profile = await requireProfile();
   const def = getMaster(slug, profile.role);
@@ -68,6 +69,7 @@ export default async function MasterListPage({ params, searchParams }: { params:
       ) : (
         <p>{t('masters.empty')}</p>
       )}
+      {slug === 'firms' && canEdit && <FirmLinks db={db} problem={link} />}
       {canEdit && (
         <>
           <h2 id="add">{t('masters.add')}</h2>

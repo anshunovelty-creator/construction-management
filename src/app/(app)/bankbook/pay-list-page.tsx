@@ -7,7 +7,7 @@ import { PayList } from '@/components/pay-list';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
-import { loadDues, loadFirmLines, loadFirms } from '../between/data';
+import { linked, loadDues, loadFirmLines, loadFirms, loadLinks } from '../between/data';
 import { postMoney } from '../entries/actions';
 import { showDate, todayInIndia } from '../entries/data';
 import { labourFirm } from '../pay/data';
@@ -30,18 +30,19 @@ export async function PayListPage({ side, account: asked }: { side: 'party' | 'c
   const db = await createClient();
   const today = todayInIndia();
   // Our other firms this person also works in are known already, so their lines load alongside the rest, not after.
-  const [everything, lists, dues, firms, labour, mine, unpaid, lenders, firmLines] = await Promise.all([
+  const [everything, lists, dues, firms, labour, mine, unpaid, lenders, firmLines, links] = await Promise.all([
     loadAccounts(db), loadPayList(db, firm.id), loadDues(db), loadFirms(db),
     labourFirm(db), pay ? loadOtherDues(db, firm.id, today) : null, pay ? loadUnpaid(db) : [], loadLenders(db, firm.id),
-    loadFirmLines(db, firm.id, working.firms.filter((f) => f.id !== firm.id), side),
+    loadFirmLines(db, firm.id, working.firms.filter((f) => f.id !== firm.id), side), loadLinks(db),
   ]);
   const accounts = everything.filter((a) => a.firm_id === firm.id && a.is_active)
     .sort((a, b) => Number(b.kind === 'bank') - Number(a.kind === 'bank'));
   const account = accounts.find((a) => a.id === asked) ?? (accounts.length === 1 ? accounts[0] : undefined);
   // Paying another of our firms lands in both books, so it needs both firms; one this person has not is only shown below.
-  const others = firms.filter((f) => f.id !== firm.id);
+  // Only firms linked with this one (Setup → Firms: who bills whom).
+  const others = firms.filter((f) => f.id !== firm.id && linked(links, firm.id, f.id));
   const both = others.filter((f) => working.firms.some((w) => w.id === f.id));
-  const people = [...lists[side], ...firmLines]
+  const people = [...lists[side], ...firmLines.filter((p) => linked(links, firm.id, p.id))]
     .sort((a, b) => Math.max(b.left, 0) - Math.max(a.left, 0) || a.name.localeCompare(b.name))
     .map((p) => ({ ...p, last: p.last && showDate(p.last) }));
   const choices = (firmId: string) => everything.filter((a) => a.firm_id === firmId && a.is_active).map((a) => ({ id: a.id, name: a.name, kind: a.kind, balance: a.balance }));

@@ -25,6 +25,19 @@ export interface OurFirm { id: string; name: string; runs_labour: boolean }
 export const loadFirms = async (db: Db): Promise<OurFirm[]> =>
   (await db.from('firms').select('id, name, runs_labour').order('name').returns<OurFirm[]>()).data ?? [];
 
+/** Who bills whom between our firms (Setup → Firms): `supplier_id` may send bills to `taker_id` while it is on. */
+export interface FirmLink { id: string; supplier_id: string; taker_id: string; is_active: boolean }
+export const loadLinks = async (db: Db): Promise<FirmLink[]> =>
+  (await db.from('firm_links').select('id, supplier_id, taker_id, is_active').returns<FirmLink[]>()).data ?? [];
+/** `supplier` may bill `taker` now. */
+export const mayBill = (links: FirmLink[], supplier: string, taker: string): boolean =>
+  links.some((k) => k.is_active && k.supplier_id === supplier && k.taker_id === taker);
+/**
+ * The two firms are linked either way, so they see each other (account, Pay and Receive, Our other firms). A pair with no
+ * link owes nothing (switching off is refused while it owes), so totals need no filtering.
+ */
+export const linked = (links: FirmLink[], a: string, b: string): boolean => mayBill(links, a, b) || mayBill(links, b, a);
+
 /** The other firms as lines of a Pay (side "party") or Receive list: what came, what was given back, and what is left. */
 export async function loadFirmLines(db: Db, firmId: string, others: Pick<OurFirm, 'id' | 'name'>[], side: 'party' | 'client'): Promise<ListPerson[]> {
   const rows = await allRows<Pick<FirmRow, 'counter_firm_id' | 'amount_paise' | 'entry_date'>>(db, 'firm_rows', ['entry_date', 'entry_id'], ['firm_id', firmId]);

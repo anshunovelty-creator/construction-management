@@ -17,7 +17,7 @@ import { showMonth } from '../../labour/data';
 import { loadChoices } from '../../masters/options';
 import { loadAccounts, loadPeople } from '../../bankbook/data';
 import { postBetween } from '../actions';
-import { loadFirms, type FirmRow } from '../data';
+import { linked, loadFirms, loadLinks, mayBill, type FirmRow } from '../data';
 
 /** The running account of the working firm with another of our firms, a month at a time. */
 export default async function FirmPairPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ month?: string }> }) {
@@ -26,9 +26,10 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
   if (!working) return <p className="empty">{t('party.noFirm')}</p>;
   const { firm } = working;
   const db = await createClient();
-  const firms = await loadFirms(db);
+  const [firms, links] = await Promise.all([loadFirms(db), loadLinks(db)]);
   const them = firms.find((f) => f.id === id);
-  if (!them || them.id === firm.id) notFound();
+  // Two firms with no link either way (Setup → Firms) have no account together.
+  if (!them || them.id === firm.id || !linked(links, firm.id, id)) notFound();
 
   const today = todayInIndia();
   const thisMonth = today.slice(0, 7);
@@ -63,7 +64,8 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
   const of = (firmId: string) => accounts.filter((a) => a.firm_id === firmId && a.is_active);
   const kindOf = (r: FirmRow) => t(r.entry_type === 'vendor_payment' ? 'between.paidParty' : `entryTypes.${r.entry_type}.title`);
   // Between these two, only the firm that owns the machines gives them on rent.
-  const rentTo = them.runs_labour ? firm.id : firms.find((f) => f.id === firm.id)?.runs_labour ? id : null;
+  const owner = them.runs_labour ? id : firms.find((f) => f.id === firm.id)?.runs_labour ? firm.id : null;
+  const rentTo = owner && mayBill(links, owner, owner === id ? firm.id : id) ? (owner === id ? firm.id : id) : null;
 
   return (
     <>
@@ -85,7 +87,8 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
             <FirmPopup us={{ id: firm.id, name: firm.name, accounts: of(firm.id), parties: people!.out }}
               them={{ id, name: them.name, accounts: of(id), parties: theirs!.out }}
               sites={choices.sites ?? []} gstRates={choices.gstRates ?? []} tdsRates={choices.tdsRates ?? []}
-              machines={(machines ?? []).map((m) => m.name as string)} rentTo={rentTo} today={today} save={postBetween.bind(null, firm.id, id)} />
+              machines={(machines ?? []).map((m) => m.name as string)} rentTo={rentTo}
+              bills={{ theyBilled: mayBill(links, id, firm.id), weBilled: mayBill(links, firm.id, id) }} today={today} save={postBetween.bind(null, firm.id, id)} />
             {profile.role === 'owner' && <Link href={`/between/${id}/opening`} className="btn big ghost">{t('bankbook.buttons.opening')}</Link>}
             {rentTo && <Link href="/labour/supplied" className="btn big ghost">{t('between.labourSupplied')}</Link>}
           </div></div>

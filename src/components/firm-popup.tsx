@@ -19,7 +19,7 @@ const HEADS = COST_HEADS.filter((h) => h !== 'staff');
 interface Side { id: string; name: string; accounts: PopupAccount[]; parties: PopupPerson[] }
 
 /** One movement between the working firm and another of our firms, from their running account's page. */
-export function FirmPopup({ us, them, sites, gstRates, tdsRates, machines, rentTo, today, save }: {
+export function FirmPopup({ us, them, sites, gstRates, tdsRates, machines, rentTo, bills, today, save }: {
   us: Side;
   them: Side;
   sites: Choice[];
@@ -28,14 +28,16 @@ export function FirmPopup({ us, them, sites, gstRates, tdsRates, machines, rentT
   machines: string[];
   /** The firm a machine can be rented to here: the one of the two that does not own the machines. Null when neither does. */
   rentTo: string | null;
+  /** Which way a bill may go between the two (Setup → Firms: who bills whom). */
+  bills: { theyBilled: boolean; weBilled: boolean };
   today: string;
   save: (entryId: string, kind: BetweenKind, cells: Record<string, string>) => Promise<Saved | FormState>;
 }) {
   const t = useTranslations();
   const dialog = useRef<HTMLDialogElement>(null);
   const entryId = useRef('');
-  const kinds: BetweenKind[] = ['theyBilled', 'weBilled', 'gave', 'took', 'wePaid', 'theyPaid', ...(rentTo ? ['rent' as const] : [])];
-  const [kind, setKind] = useState<BetweenKind>('theyBilled');
+  const kinds: BetweenKind[] = [...(['theyBilled', 'weBilled'] as const).filter((k) => bills[k]), 'gave', 'took', 'wePaid', 'theyPaid', ...(rentTo ? ['rent' as const] : [])];
+  const [kind, setKind] = useState<BetweenKind>(kinds[0]!);
   const [text, setText] = useState('');
   const [date, setDate] = useState(today);
   const [cells, setCells] = useState<Record<string, string>>({});
