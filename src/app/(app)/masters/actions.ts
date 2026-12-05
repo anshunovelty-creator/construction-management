@@ -46,6 +46,11 @@ export async function saveMaster(slug: string, id: string | null, _state: FormSt
     }
   }
 
+  // Staff switched off are asked the day they left, so their salary stops there and not at their last payment.
+  if (slug === 'workers' && id && parsed.values.kind === 'staff' && parsed.values.is_active === false && !parsed.values.left_on) {
+    return { errors: { left_on: 'left_on_needed' }, values };
+  }
+
   const db = await createClient();
   const { data: added, error } = id
     ? await db.from(def.table).update(parsed.values as Record<string, unknown>).eq('id', id).select('*').maybeSingle()
@@ -53,6 +58,7 @@ export async function saveMaster(slug: string, id: string | null, _state: FormSt
   if (error) {
     if (error.message.includes('already has its cash account')) return { errors: { kind: 'one_cash' }, values };
     if (error.message.includes('parties_operator_is_staff')) return { errors: { is_operator: 'operator_staff' }, values };
+    if (error.message.includes('parties_left_after_start')) return { errors: { left_on: 'left_before_start' }, values };
     const duplicate = error.code === '23505';
     return { errors: { _form: duplicate ? 'duplicate' : 'save_failed' }, detail: duplicate ? undefined : error.message, values };
   }

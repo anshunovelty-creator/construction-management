@@ -119,3 +119,20 @@ it("counts a fixed salary to the end of last month, or this month's too when swi
   const on = { ...operator, salaryUntil: salaryCountsUntil('2026-12-03', true) };
   expect(salaryRow(on, '2026-12-01', '2026-12-31')).toMatchObject({ salary: 2_000_000, balance: 3_220_000 });
 });
+
+it('stops a staff salary on the day they left, part of a month by its days', async () => {
+  const { staffSalaryUntil, salaryRow } = await import('@/lib/wages');
+  expect(staffSalaryUntil('2026-12-05', false, null)).toBe('2026-11-30');
+  expect(staffSalaryUntil('2026-12-05', false, '2026-11-15')).toBe('2026-11-15');
+  // Leaving after the counted month changes nothing yet.
+  expect(staffSalaryUntil('2026-12-05', false, '2026-12-20')).toBe('2026-11-30');
+  expect(staffSalaryUntil('2026-12-05', true, '2026-12-20')).toBe('2026-12-20');
+
+  // ₹30,000 a month from 1 Nov, left on 15 Nov, final ₹15,000 paid on 2 Dec: nothing left either way.
+  const left = {
+    kind: 'staff' as const, ratePaise: 3_000_000, from: '2026-11-01', to: '2026-12-31', months: [], pf: [{ from_month: '2026-11', cut: false }], pfRates: [],
+    money: [{ money_date: '2026-12-02', kind: 'payment' as const, amount_paise: 1_500_000 }],
+    salaryUntil: staffSalaryUntil('2026-12-05', false, '2026-11-15'),
+  };
+  expect(salaryRow(left, '2026-11-01', '2026-12-31')).toMatchObject({ salary: 1_500_000, paid: 1_500_000, balance: 0 });
+});

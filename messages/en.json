@@ -201,6 +201,7 @@
     "month": "For the month",
     "opening_balance": "Opening balance (money already in it)",
     "pay_from": "Salary starts on (staff only)",
+    "left_on": "Left on (staff only)",
     "is_operator": "AJAX machine operator (staff only)",
     "opening_date": "Opening balance as on"
   },
@@ -378,6 +379,8 @@
     "maybe_repeat": "This looks like one already saved",
     "one_cash": "This firm already has its Cash. A firm has one Cash and any number of banks.",
     "operator_staff": "Only staff can be an AJAX machine operator. Change the type to Staff, or untick this.",
+    "left_on_needed": "Say the day they left, so their salary stops on that day.",
+    "left_before_start": "They cannot leave before their salary starts. Check both dates.",
     "is_firm": "This is one of our own firms. Its bills and payments go in its account between firms: open it from Parties or Clients, under Our other firms.",
     "serial_mismatch": "Type the entry’s number exactly as shown.",
     "change_reason": "Write why the entry is changed."
@@ -2117,13 +2120,17 @@
   },
   "backup": {
     "title": "Backup",
-    "lede": "Download everything in the app as one Excel file: every firm, party, site, entry, salary, labour month and setting. Keep a copy somewhere safe, for example once a week.",
-    "download": "Download backup (Excel)",
-    "checks": "The first sheet, Checks, lists each table with its rows in the app and in the file; every line should say Yes.",
+    "lede": "Download your books as one Excel file anyone can read: a summary for each firm with its parties, clients, our other firms and bank and cash. Click any name in it to open its ledger. If the app is ever down, you can carry on from this file. Keep a copy somewhere safe, for example once a week.",
+    "download": "Download ledger book (Excel)",
     "pages": "To take just what one page shows, use Export at the top of that page.",
     "export": "Export",
     "exportTitle": "Download this page's tables as an Excel file",
-    "noTable": "Nothing to export on this page."
+    "noTable": "Nothing to export on this page.",
+    "bookHint": "Start from the first sheet, Contents. Red is money we pay, green is money we get.",
+    "technical": "Technical copy",
+    "technicalHint": "Every table exactly as the app stores it, for putting the app back if its data is ever lost. It is not meant for reading; use the ledger book above for that.",
+    "technicalDownload": "Download technical copy",
+    "topTitle": "Download everything as one Excel file (the ledger book)"
   },
   "flow": {
     "title": "Where the money went",
@@ -2356,6 +2363,7 @@
   "masterForm": {
     "hints": {
       "pay_from": "Staff earn from this day. Left empty, they earn from the day they are added here.",
+      "left_on": "The day they left. Their salary counts up to this day; their ledger and payments are kept. Untick Active as well to take them off the lists once nothing is left to pay.",
       "is_operator": "Tick for staff who run the AJAX machines. They are listed and paid under Salary → Operators, from the firm that runs the machines, and are left off the daily report."
     }
   },

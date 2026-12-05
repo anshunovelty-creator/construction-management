@@ -36,6 +36,12 @@ export function salaryCountsUntil(today: string, thisMonth = false): string {
   return new Date(Date.parse(`${today.slice(0, 7)}-01T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 }
 
+/** The last day a staff member's salary counts to: as salaryCountsUntil, and never past the day they left. */
+export const staffSalaryUntil = (today: string, thisMonth: boolean, leftOn: string | null): string => {
+  const until = salaryCountsUntil(today, thisMonth);
+  return leftOn && leftOn < until ? leftOn : until;
+};
+
 /** Staff salary for from–to: the whole month's salary for each full month, by calendar days for part of one. */
 export const staffSalary = (monthlyPaise: number, from: string, to: string): number =>
   monthParts(from, to).reduce((total, [a, b]) =>

@@ -1777,3 +1777,8 @@ button[type='submit'][aria-busy='true']::before {
 .export-tables { display: inline-flex; align-items: center; gap: 8px; position: relative; }
 .export-tables .hint { position: absolute; top: calc(100% + 6px); right: 0; white-space: nowrap; background: var(--surface, #fff); padding: 4px 8px; border-radius: 6px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); }
 @media (max-width: 640px) { .export-tables .btn > span { display: none; } }
+
+/* Backup beside the firm in the top strip: the label goes on a phone, the icon stays. */
+.backup-btn { display: inline-flex; align-items: center; gap: 6px; }
+/* A phone has room for one download icon: Backup; a page's own Export is for a laptop. */
+@media (max-width: 640px) { .backup-btn > span { display: none; } .topbar .export-tables { display: none; } }

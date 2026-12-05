@@ -122,6 +122,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="topbar-brand">{brand}</div>
           <div className="topbar-right">
             {owner && <ExportTables />}
+            {/* The whole ledger book, one tap from anywhere (owner decision 2026-12-05): kept beside the firm. */}
+            {owner && <a href="/backup/book" download className="btn small backup-btn no-print" title={t('backup.topTitle')}><Icon name="download" /><span>{t('nav.backup')}</span></a>}
             {working && <FirmSwitch firms={working.firms} firm={working.firm} />}
             {/* The person signed in: initials that open their name, role and sign out. */}
             <details className="more account">
