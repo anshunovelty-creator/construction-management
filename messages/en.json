@@ -2088,6 +2088,7 @@
     "givenTo": "Given to {firm}",
     "gotFrom": "Got from {firm}",
     "noneInMonth": "Nothing between these firms in this month.",
+    "noneYet": "Nothing between these firms yet.",
     "openingTitle": "Opening balance: {a} and {b}",
     "openingLede": "What the two firms owed each other at the start of the day you keep it from. Type it once: it goes into both firms’ books.",
     "openingSide": "Who owes whom?",

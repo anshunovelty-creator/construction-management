@@ -32,15 +32,16 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
 
   const today = todayInIndia();
   const thisMonth = today.slice(0, 7);
-  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(asked.month ?? '') ? asked.month! : thisMonth;
-  const { from, to } = salaryPeriod({ month }, today);
+  // Opens on every transaction, like a party's ledger; a month narrows it.
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(asked.month ?? '') ? asked.month! : null;
+  const { from, to } = month ? salaryPeriod({ month }, today) : { from: null, to: today };
   const account = () => db.from('firm_rows').select('*').eq('firm_id', firm.id).eq('counter_firm_id', id);
   // Adding needs both firms, as it lands in both books.
   const both = working.firms.some((f) => f.id === id);
   const bill = getEntryForm('client-bill')!.fields;
   const [{ data, error }, { data: before }, { data: newest }, names, people, theirs, accounts, choices, { data: machines }] = await Promise.all([
-    account().gte('entry_date', from).lte('entry_date', to).order('position').returns<FirmRow[]>(),
-    account().lt('entry_date', from).order('position', { ascending: false }).limit(1).maybeSingle<FirmRow>(),
+    (from ? account().gte('entry_date', from).lte('entry_date', to) : account()).order('position').returns<FirmRow[]>(),
+    from ? account().lt('entry_date', from).order('position', { ascending: false }).limit(1).maybeSingle<FirmRow>() : { data: null },
     account().order('position', { ascending: false }).limit(1).maybeSingle<FirmRow>(),
     loadNames(db),
     both ? loadPeople(db, firm.id) : null,
@@ -58,7 +59,7 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
   const now = Number(newest?.balance_paise ?? 0);
   const words = (due: number) => (due === 0 ? t('between.settled') : `${t('between.owes', { debtor: due > 0 ? them.name : firm.name, creditor: due > 0 ? firm.name : them.name })} ${showPaise(Math.abs(due))}`);
   const tone = (due: number) => (due > 0 ? ' plus' : due < 0 ? ' minus' : '');
-  const monthChip = (m: string, label: string) => <Link href={`/between/${id}?month=${m}`} className={`chip${m === month ? ' on' : ''}`}>{label}</Link>;
+  const monthChip = (m: string | null, label: string) => <Link href={`/between/${id}${m ? `?month=${m}` : ''}`} className={`chip${m === month ? ' on' : ''}`}>{label}</Link>;
   const of = (firmId: string) => accounts.filter((a) => a.firm_id === firmId && a.is_active);
   const kindOf = (r: FirmRow) => t(r.entry_type === 'vendor_payment' ? 'between.paidParty' : `entryTypes.${r.entry_type}.title`);
   // Between these two, only the firm that owns the machines gives them on rent.
@@ -73,7 +74,7 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
         subtitle={firm.name}
         actions={<PrintButton label={t('ledger.print')} />}
         bar={<>
-          <span className="cph-context"><b>{showMonth(month)}</b></span>
+          <span className="cph-context"><b>{month ? showMonth(month) : t('ledger.allTransactions')}</b></span>
           <span className="cph-figure"><b className={now < 0 ? 'owe' : undefined}>{words(now)}</b></span>
         </>}
       >
@@ -92,12 +93,13 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
 
         <div className="card report-bar salary-bar no-print">
           <nav className="filters" aria-label={t('salary.month')}>
+            {monthChip(null, t('ledger.allTransactions'))}
             {monthChip(thisMonth, t('salary.thisMonth'))}
             {monthChip(lastMonth(thisMonth), t('salary.lastMonth'))}
           </nav>
           <AutoForm action={`/between/${id}`} className="date-filter">
             <label className="muted" htmlFor="between-month">{t('salary.month')}</label>
-            <input key={month} id="between-month" type="month" name="month" defaultValue={month} max={thisMonth} required />
+            <input key={month} id="between-month" type="month" name="month" defaultValue={month ?? ''} max={thisMonth} required />
           </AutoForm>
         </div>
       </CollapsiblePageHeader>
@@ -116,10 +118,10 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
           </thead>
           <tbody>
             {moved.length === rows.length && (
-              <tr><td className="nowrap">{showDate(from)}</td><td><strong>{t('ledger.openingBalance')}</strong></td><td /><td /><td />
+              <tr><td className="nowrap">{showDate(from ?? rows[0]?.entry_date ?? today)}</td><td><strong>{t('ledger.openingBalance')}</strong></td><td /><td /><td />
                 <td className={`num strong${tone(start)}`}>{words(start)}</td></tr>
             )}
-            {rows.length === 0 && <tr><td colSpan={6} className="muted">{t('between.noneInMonth')}</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={6} className="muted">{t(month ? 'between.noneInMonth' : 'between.noneYet')}</td></tr>}
             {rows.map((r) => (
               <tr key={r.entry_id}>
                 <td className="nowrap">{showDate(r.entry_date)}</td>
