@@ -13,6 +13,7 @@ import { BalanceCell, MoneyCell, Stat } from '../party/shared';
 import { loadLenders, pickable } from './data';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { BarFigure } from '@/app/(app)/party/shared';
+import { AddRecord } from '@/app/(app)/masters/add-record';
 
 /** Money → Borrowed money: each person who lent the working firm money, with what is left to return. */
 export default async function BorrowedPage() {
@@ -40,7 +41,7 @@ export default async function BorrowedPage() {
           <div className="quick-add no-print"><div className="quick-buttons">
             {popup('in', 'loan_in', t('borrowed.borrow'))}
             {popup('out', 'loan_out', t('borrowed.give'))}
-            <Link href="/masters/parties#add" className="btn big ghost"><Icon name="parties" /> {t('borrowed.addPerson')}</Link>
+            <AddRecord kind="lender" icon="parties" />
           </div></div>
         )}
 

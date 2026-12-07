@@ -25,6 +25,7 @@ import { ReportParts } from '@/components/report-parts';
 import { PrintSheet, type SheetData } from './print-sheet';
 import { SubmitButton } from '@/components/submit-button';
 import { canRemoveLine } from '@/lib/lines';
+import { AddRecord } from '@/app/(app)/masters/add-record';
 
 interface UseRow extends Used {
   rate_paise: number | string | null;
@@ -484,10 +485,10 @@ async function ReportBody({ profile, site, date, today, error: errorParam, mater
           <LabourForm key={`${site.id}/${date}/${[...marked].join()}`} people={unmarked} action={addLabour.bind(null, site.id, date)} />
         ) : (
           <p className="card empty-state">
-            {t(labourRows.length ? 'report.allMarked' : 'report.noWorkers')}{' '}
-            {office && <Link href="/masters/workers">{t('report.workerList')}</Link>}
+            {t(labourRows.length ? 'report.allMarked' : 'report.noWorkers')}
           </p>
         )}
+        <div className="quick-buttons no-print"><AddRecord kind="worker" icon="people" defaults={{ site_id: site.id }} /></div>
       </section>
         ) },
         { key: 'other', name: t('report.parts.other'), done: otherRows.length > 0, panel: (

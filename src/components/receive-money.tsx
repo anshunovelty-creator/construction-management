@@ -36,8 +36,8 @@ function Meter({ total, received, now }: { total: number; received: number; now:
 }
 
 /**
- * Says what is left in words and colour. A client: green still to come, red extra received. A party: red still to
- * pay, green extra paid (with its minus sign).
+ * Says what is left in words and colour. A client: green still to come, red extra received (with a minus: it goes
+ * back, owner decision 2026-12-07). A party: red still to pay, green extra paid (with its minus sign).
  */
 function Left({ paise, label, side, firm }: { paise: number; label?: string; side: Side; firm?: boolean }) {
   const t = useTranslations(side);
@@ -47,7 +47,7 @@ function Left({ paise, label, side, firm }: { paise: number; label?: string; sid
   return (
     <p className={`rcv-left ${green ? 'plus' : 'minus'}`}>
       <span>{paise > 0 ? (label ?? t('balance')) : firm ? list(`${side}.firmExtra`) : t('statuses.extra')}</span>
-      <b>{showPaise(side === 'client' || firm ? Math.abs(paise) : paise)}</b>
+      <b>{showPaise(firm ? Math.abs(paise) : paise)}</b>
       {paise < 0 && !firm && <small>{t('extraNote')}</small>}
     </p>
   );

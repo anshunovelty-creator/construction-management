@@ -14,6 +14,8 @@ import { showMonth } from '../labour/data';
 import { MoneyCell } from '../party/shared';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { BarFigure } from '@/app/(app)/party/shared';
+import { LedgerShare, type LedgerPdfData } from '@/components/ledger-share';
+import { rupeesInWords } from '@/lib/words';
 
 interface Row { entry_id: string; serial: string; entry_date: string; money_account_id: string; narration: string; reference: string; amount_paise: number | string }
 
@@ -50,6 +52,39 @@ export default async function PersonalPage({ searchParams }: { searchParams: Pro
     const q = new URLSearchParams({ ...(a && { account: a }), ...(m && { month: m }) }).toString();
     return `/personal${q ? `?${q}` : ''}`;
   };
+  // The expense ledger as a PDF (owner decision 2026-12-07): the account picked (or all) and the month shown, oldest
+  // first with a running total, as the client keeps it.
+  const period = month ? salaryPeriod({ month }, today) : { from: rows.at(-1)?.entry_date ?? today, to: today };
+  let running = 0;
+  const subject = account?.name ?? t('personal.allAccounts');
+  const pdf: LedgerPdfData = {
+    firm: firm.name,
+    title: t('personal.ledgerOf', { account: subject }),
+    details: [],
+    period: t('ledger.period', { from: showDate(period.from), to: showDate(period.to) }),
+    printedOn: t('ledger.printedOn', { date: showDate(today) }),
+    summary: [{ label: account ? t('personal.totalFrom', { account: account.name }) : t('personal.total'), value: showPaise(total), tone: 'minus' }],
+    words: total > 0 ? t('personal.inWords', { words: rupeesInWords(total) }) : t('personal.none'),
+    wordsTone: 'minus',
+    head: { date: t('ledger.date'), particulars: t('personal.spentOn'), ref: t('party.entry'), debit: t('personal.amount'), credit: '', balance: t('personal.runningTotal') },
+    opening: { date: showDate(period.from), title: t('personal.start'), debit: '', credit: '', balance: showPaise(0) },
+    rows: [...rows].reverse().map((r) => {
+      running += r.spent;
+      return {
+        date: showDate(r.entry_date),
+        title: r.narration || t('personal.noNote'),
+        detail: [account ? '' : t('personal.fromAccount', { account: nameOf.get(r.money_account_id) ?? '' }), r.reference].filter(Boolean).join(' · ') || undefined,
+        ref: r.serial,
+        debit: showPaise(r.spent),
+        credit: '',
+        balance: showPaise(running),
+      };
+    }),
+    empty: t('personal.none'),
+    closing: { date: showDate(period.to), title: t('personal.total'), debit: showPaise(total), credit: '', balance: showPaise(total) },
+    pageLabel: t('pdf.page', { page: '{page}', pages: '{pages}' }),
+  };
+  const fileName = `${t('personal.ledgerOf', { account: subject })} - ${firm.name} ${month ?? `${period.from} to ${period.to}`}`;
   const chip = (href: string, on: boolean, label: string) => <Link key={href} href={href} className={`chip${on ? ' on' : ''}`}>{label}</Link>;
 
   return (
@@ -78,6 +113,7 @@ export default async function PersonalPage({ searchParams }: { searchParams: Pro
             <label className="muted" htmlFor="personal-month">{t('salary.month')}</label>
             <input key={month} id="personal-month" type="month" name="month" defaultValue={month ?? ''} max={thisMonth} required />
           </AutoForm>
+          <LedgerShare data={pdf} fileName={fileName} />
         </div>
       </CollapsiblePageHeader>
       {month && <h2>{showMonth(month)}</h2>}

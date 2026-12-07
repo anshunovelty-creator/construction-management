@@ -10,7 +10,8 @@ export interface LoanRow {
   entry_date: string;
   /** The lender, named on the entry; null for loans typed before lenders were kept. */
   party_id: string | null;
-  money_account_id: string;
+  /** Null for money borrowed before the app (an opening, from view `loan_openings`). */
+  money_account_id: string | null;
   reference: string;
   narration: string;
   amount_paise: number | string;
@@ -21,11 +22,19 @@ export interface Lender extends PopupPerson { borrowed: number; returned: number
 
 export async function loadLoans(db: Db, firmId: string): Promise<LoanRow[]> {
   // ponytail: the first 1000 loan lines of a firm; page through them if one ever has more.
-  const { data, error } = await db.from('money_rows')
-    .select('entry_id, serial, entry_date, party_id, money_account_id, reference, narration, amount_paise')
-    .eq('firm_id', firmId).eq('reason', 'loan').order('entry_date').order('created_at').limit(1000);
+  const [moved, opened] = await Promise.all([
+    db.from('money_rows')
+      .select('entry_id, serial, entry_date, party_id, money_account_id, reference, narration, amount_paise, created_at')
+      .eq('firm_id', firmId).eq('reason', 'loan').order('entry_date').order('created_at').limit(1000),
+    db.from('loan_openings')
+      .select('entry_id, serial, entry_date, party_id, reference, narration, amount_paise, created_at').eq('firm_id', firmId),
+  ]);
+  const error = moved.error ?? opened.error;
   if (error) throw new Error(error.message);
-  return (data ?? []) as LoanRow[];
+  // Openings first on their day, as on every statement.
+  const rows = [...(opened.data ?? []).map((r) => ({ ...r, money_account_id: null, opening: true })), ...(moved.data ?? [])];
+  return rows.sort((a, b) => a.entry_date.localeCompare(b.entry_date) || Number('opening' in b) - Number('opening' in a)
+    || String(a.created_at).localeCompare(String(b.created_at))) as LoanRow[];
 }
 
 /** Every active lender, and anyone else this firm has loan lines with; most left to return first, then A to Z. */

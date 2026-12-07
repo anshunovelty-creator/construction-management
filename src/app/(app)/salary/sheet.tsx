@@ -18,6 +18,7 @@ import { PeriodBar, periodQuery } from './period';
 import { PfSwitch } from './pf-switch';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { BarFigure } from '@/app/(app)/party/shared';
+import { AddRecord } from '@/app/(app)/masters/add-record';
 
 /**
  * The Salary sheet for staff over a period, or for labour (whose days, OT and salary are typed here) over a month: what each earned, PF cut (switched per person, or for everyone),
@@ -155,6 +156,7 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
           ))}
         </nav>
         <p className="lede">{tab === 'operator' ? t('salary.ledeOperators', { firm: working?.firm.name ?? '' }) : t(kind === 'staff' ? 'salary.ledeStaff' : 'salary.ledeLabour')}</p>
+        <div className="quick-add no-print"><div className="quick-buttons"><AddRecord kind={tab} icon="people" /></div></div>
         {asked.taxError && <p className="banner bad" role="alert">{asked.taxError}</p>}
         {asked.error && <p className="banner bad">{t(`labour.errors.${asked.error}`)}</p>}
         <PeriodBar path={path} period={period} today={today} t={t} monthOnly={labour} current={labour ? undefined : current} />

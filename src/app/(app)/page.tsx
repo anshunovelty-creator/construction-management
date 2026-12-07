@@ -15,6 +15,7 @@ import { loadFirmParties, MoneyCell, PercentBar, Stat, StatusPill } from './part
 import { Icon } from '@/components/icons';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { BarFigure } from '@/app/(app)/party/shared';
+import { AddRecord } from '@/app/(app)/masters/add-record';
 
 /** Home: every party the working firm owes, one line each, like the Index sheet of the outstanding workbook. */
 export default async function PartyIndexPage() {
@@ -47,6 +48,7 @@ export default async function PartyIndexPage() {
         </>}
         actions={<Link href="/dashboard" className="btn ghost">{t('nav.dashboard')} <Icon name="arrowRight" size={16} /></Link>}>
       <p className="lede">{t('party.indexLede')}</p>
+      <div className="quick-add no-print"><div className="quick-buttons"><AddRecord kind="vendor" icon="parties" /></div></div>
       {parties.length > 0 && <div className="stats">
         <Stat morph="total" label={t('party.total')} value={showPaise(sum.total)} note={t('party.partyCount', { count: parties.length })} />
         <Stat morph="paid" label={t('party.paid')} value={showPaise(sum.paid)} note={t('party.percentNote', { percent: sum.percentPaid })} tone="done" />
@@ -135,7 +137,7 @@ export default async function PartyIndexPage() {
         <SearchSelect id="open-id" name="id" required options={(vendors ?? []).map((v) => ({ value: v.id, label: v.name }))} />
         <button type="submit" className="btn ghost">{t('party.open')} <Icon name="arrowRight" size={16} /></button>
         <p className="hint">
-          {t('party.openOtherHint')} <Link href="/masters/parties" className="underline">{t('party.addParty')}</Link>
+          {t('party.openOtherHint')}
         </p>
       </form>
     </>

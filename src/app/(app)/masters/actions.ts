@@ -5,9 +5,10 @@ import { NAMES_TAG } from '@/app/(app)/entries/data';
 import { redirect } from 'next/navigation';
 import type { FormState } from '@/components/form';
 import { quantityToMilli } from '@/lib/ledger/bill-items';
-import { requireProfile, requireSuperadmin } from '@/lib/auth';
+import { getWorkingFirm, requireProfile, requireSuperadmin } from '@/lib/auth';
+import { postOpening, sideOf } from '../party/opening/data';
 import { moneyAccountErrors, parseFields, submittedValues } from '@/lib/masters/parse';
-import { getMaster, mayEdit, OPENING_FIELDS } from '@/lib/masters/registry';
+import { getMaster, mayEdit, OPENING_FIELDS, openingFieldsFor } from '@/lib/masters/registry';
 import { openingMoneyBalance } from '@/lib/ledger/posting/opening';
 import { todayInIndia } from '../entries/data';
 import { moveToBin, refusalQuery, type BinKind } from '@/lib/bin';
@@ -15,66 +16,120 @@ import { sameName, TYPE_TO_DELETE } from '@/lib/delete';
 import { createClient } from '@/lib/supabase/server';
 import type { MixLine, MixState } from './mixes/mix-form';
 
-/** Adds (id = null) or edits a master row as the signed-in user. Row level security has the final say. */
-export async function saveMaster(slug: string, id: string | null, _state: FormState, data: FormData): Promise<FormState> {
+type Written = { fail: FormState } | { row: Record<string, unknown>; openingRefused?: string };
+
+/**
+ * Checks and saves a master row (id = null adds it) as the signed-in user, with a new bank or cash account's opening
+ * balance. Setup and the pop-ups on each page both save through here, so they refuse the same things. Row level
+ * security has the final say.
+ */
+async function writeMaster(slug: string, id: string | null, data: FormData): Promise<Written> {
   const profile = await requireProfile();
   const def = getMaster(slug, profile.role);
-  if (!def || !mayEdit(def, profile.role)) return { errors: { _form: 'not_allowed' } };
+  if (!def || !mayEdit(def, profile.role)) return { fail: { errors: { _form: 'not_allowed' } } };
 
   const values = submittedValues(data);
   const parsed = parseFields(def.fields, data);
-  if (!parsed.ok) return { errors: parsed.errors, values };
+  if (!parsed.ok) return { fail: { errors: parsed.errors, values } };
   const broken = slug === 'money-accounts' ? moneyAccountErrors(parsed.values) : null;
-  if (broken) return { errors: broken, values };
+  if (broken) return { fail: { errors: broken, values } };
 
   // A new account's opening balance is checked before the account is added, so a wrong one leaves nothing behind.
   let opening: { amountPaise: number; asOf: string } | null = null;
   // One of our own firms is kept once, as a firm: its bills and payments go in the account between firms (owner decision 2026-11-27).
   if (slug === 'parties' && !id) {
     const { data: firms } = await (await createClient()).from('firms').select('name');
-    if ((firms ?? []).some((f) => sameName(f.name as string, String(parsed.values.name ?? '')))) return { errors: { name: 'is_firm' }, values };
+    if ((firms ?? []).some((f) => sameName(f.name as string, String(parsed.values.name ?? '')))) return { fail: { errors: { name: 'is_firm' }, values } };
   }
 
   if (slug === 'money-accounts' && !id) {
     const extra = parseFields(OPENING_FIELDS, data);
-    if (!extra.ok) return { errors: extra.errors, values };
+    if (!extra.ok) return { fail: { errors: extra.errors, values } };
     const asOf = (extra.values.opening_date as string | null) ?? todayInIndia();
-    if (asOf > todayInIndia()) return { errors: { opening_date: 'future_date' }, values };
+    if (asOf > todayInIndia()) return { fail: { errors: { opening_date: 'future_date' }, values } };
     if (extra.values.opening_balance) {
-      if (!parsed.values.firm_id) return { errors: { firm_id: 'account_needs_firm' }, values };
+      if (!parsed.values.firm_id) return { fail: { errors: { firm_id: 'account_needs_firm' }, values } };
       opening = { amountPaise: extra.values.opening_balance as number, asOf };
     }
   }
 
   // Staff switched off are asked the day they left, so their salary stops there and not at their last payment.
   if (slug === 'workers' && id && parsed.values.kind === 'staff' && parsed.values.is_active === false && !parsed.values.left_on) {
-    return { errors: { left_on: 'left_on_needed' }, values };
+    return { fail: { errors: { left_on: 'left_on_needed' }, values } };
   }
 
   const db = await createClient();
   const { data: added, error } = id
     ? await db.from(def.table).update(parsed.values as Record<string, unknown>).eq('id', id).select('*').maybeSingle()
     : await db.from(def.table).insert(parsed.values as Record<string, unknown>).select('*').maybeSingle();
-  if (error) {
-    if (error.message.includes('already has its cash account')) return { errors: { kind: 'one_cash' }, values };
-    if (error.message.includes('parties_operator_is_staff')) return { errors: { is_operator: 'operator_staff' }, values };
-    if (error.message.includes('parties_left_after_start')) return { errors: { left_on: 'left_before_start' }, values };
-    const duplicate = error.code === '23505';
-    return { errors: { _form: duplicate ? 'duplicate' : 'save_failed' }, detail: duplicate ? undefined : error.message, values };
+  if (error || !added) {
+    const message = error?.message ?? '';
+    if (message.includes('already has its cash account')) return { fail: { errors: { kind: 'one_cash' }, values } };
+    if (message.includes('parties_operator_is_staff')) return { fail: { errors: { is_operator: 'operator_staff' }, values } };
+    if (message.includes('parties_left_after_start')) return { fail: { errors: { left_on: 'left_before_start' }, values } };
+    const duplicate = error?.code === '23505';
+    return { fail: { errors: { _form: duplicate ? 'duplicate' : 'save_failed' }, detail: duplicate ? undefined : message || undefined, values } };
   }
   updateTag(NAMES_TAG); // a firm, party, site or account may have been added or renamed
-  if (slug === 'money-accounts' && !id && added) {
-    if (opening) {
-      const { error: refused } = await db.rpc('app_post_entry', { p_entry: openingMoneyBalance({ account: { id: added.id, kind: added.kind, firmId: added.firm_id }, ...opening }) });
-      revalidatePath('/', 'layout');
-      // The account is there; only its opening was refused (e.g. a closed month), so it is asked for again.
-      if (refused) redirect(`/bankbook/${added.id}/opening?error=${encodeURIComponent(refused.message)}`);
+  if (!opening) return { row: added };
+  const { error: refused } = await db.rpc('app_post_entry', { p_entry: openingMoneyBalance({ account: { id: added.id, kind: added.kind, firmId: added.firm_id }, ...opening }) });
+  return { row: added, openingRefused: refused?.message };
+}
+
+/** Adds (id = null) or edits a master row on its Setup screen. */
+export async function saveMaster(slug: string, id: string | null, _state: FormState, data: FormData): Promise<FormState> {
+  const written = await writeMaster(slug, id, data);
+  if ('fail' in written) return written.fail;
+  const { row, openingRefused } = written;
+  revalidatePath('/', 'layout');
+  // The account is there; only its opening was refused (e.g. a closed month), so it is asked for again.
+  if (openingRefused) redirect(`/bankbook/${row.id}/opening?error=${encodeURIComponent(openingRefused)}`);
+  if (slug === 'money-accounts' && !id && row.is_active) redirect(`/bankbook/${row.id}`);
+  redirect(`/masters/${slug}`);
+}
+
+/**
+ * "+ Add" on a page (owner decision 2026-12-07): adds a party, client, lender, bank, staff member, operator or worker
+ * without going to Setup, through the same checks, with what the page fixes (`preset`: the type, the working firm of a
+ * bank) and its opening balance. A party's, client's or lender's opening is in the firm being worked in; a person's
+ * counts from the month of its date. The record is saved first; if only its opening is refused, its opening page says why.
+ */
+export async function addRecord(slug: string, preset: Record<string, string>, _state: FormState, data: FormData): Promise<FormState> {
+  const profile = await requireProfile();
+  for (const [name, value] of Object.entries(preset)) data.set(name, value);
+  data.set('is_active', 'on');
+  const values = submittedValues(data);
+  const kind = String(data.get('kind') ?? '');
+  const asked = openingFieldsFor(slug, kind, profile.role);
+  let opening: { amountPaise: number; asOf: string } | null = null;
+  if (asked.length) {
+    const parsed = parseFields(asked, data);
+    if (!parsed.ok) return { errors: parsed.errors, values };
+    const amount = parsed.values.opening_amount as number | null;
+    const asOf = (parsed.values.opening_date as string | null) ?? todayInIndia();
+    if (amount && asOf > todayInIndia()) return { errors: { opening_date: 'future_date' }, values };
+    if (amount) opening = { amountPaise: parsed.values.opening_side === 'extra' ? -amount : amount, asOf };
+  }
+
+  const written = await writeMaster(slug, null, data);
+  if ('fail' in written) return written.fail;
+  const { row } = written;
+  let refused = written.openingRefused ? `/bankbook/${row.id}/opening?error=${encodeURIComponent(written.openingRefused)}` : '';
+  if (opening) {
+    const db = await createClient();
+    if (slug === 'workers') {
+      const { error } = await db.from('salary_openings')
+        .insert({ party_id: row.id, month: `${opening.asOf.slice(0, 7)}-01`, amount_paise: opening.amountPaise, note: '' });
+      if (error) refused = `/salary/${row.id}/opening?error=not_saved`;
+    } else {
+      const working = await getWorkingFirm();
+      const error = working ? await postOpening(db, working.firm.id, sideOf(kind), String(row.id), opening.amountPaise, opening.asOf) : 'not_saved';
+      if (error) refused = `/party/opening?id=${row.id}&error=${encodeURIComponent(error)}`;
     }
-    revalidatePath('/', 'layout');
-    if (added.is_active) redirect(`/bankbook/${added.id}`);
   }
   revalidatePath('/', 'layout');
-  redirect(`/masters/${slug}`);
+  if (refused) redirect(refused);
+  return { saved: String(row.name) };
 }
 
 /**

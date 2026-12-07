@@ -36,8 +36,11 @@ const s = StyleSheet.create({
   footer: { position: 'absolute', bottom: 20, left: 32, right: 32, flexDirection: 'row', justifyContent: 'space-between', color: MUTED, fontSize: 7.5 },
 });
 
-/** Column widths, in %: the bill number column only where the ledger has one. */
-const widths = (withRef: boolean) => ({ date: 11, particulars: withRef ? 30 : 47, ref: withRef ? 17 : 0, debit: 13, credit: 13, balance: 16 });
+/** Column widths, in %: the bill number column only where the ledger has one, the credit column only where it has a heading. */
+const widths = (withRef: boolean, withCredit = true) => {
+  const credit = withCredit ? 13 : 0;
+  return { date: 11, particulars: (withRef ? 30 : 47) + 13 - credit, ref: withRef ? 17 : 0, debit: 13, credit, balance: 16 };
+};
 
 function Row({ row, w, style, bold, fixed }: { row: PdfRow; w: ReturnType<typeof widths>; style: Styles[string]; bold?: boolean; fixed?: boolean }) {
   return (
@@ -49,7 +52,7 @@ function Row({ row, w, style, bold, fixed }: { row: PdfRow; w: ReturnType<typeof
       </View>
       {w.ref > 0 && <Text style={[s.td, { width: `${w.ref}%` }]}>{row.ref ?? ''}</Text>}
       <Text style={[s.td, s.num, { width: `${w.debit}%` }]}>{row.debit}</Text>
-      <Text style={[s.td, s.num, { width: `${w.credit}%` }]}>{row.credit}</Text>
+      {w.credit > 0 && <Text style={[s.td, s.num, { width: `${w.credit}%` }]}>{row.credit}</Text>}
       <Text style={[s.td, s.num, { width: `${w.balance}%`, fontWeight: 700 }]}>{row.balance}</Text>
     </View>
   );
@@ -60,7 +63,7 @@ function Row({ row, w, style, bold, fixed }: { row: PdfRow; w: ReturnType<typeof
  * pages, and each page carries the firm, the title and its page number.
  */
 export function LedgerDocument({ data }: { data: LedgerPdfData }) {
-  const w = widths(data.head.ref !== undefined);
+  const w = widths(data.head.ref !== undefined, data.head.credit !== '');
   const head: PdfRow = { date: data.head.date, title: data.head.particulars, ref: data.head.ref, debit: data.head.debit, credit: data.head.credit, balance: data.head.balance };
   return (
     <Document title={data.title} author={data.firm || undefined} subject={data.period} creator={data.firm || undefined} producer={data.firm || undefined}>

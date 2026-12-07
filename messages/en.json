@@ -203,7 +203,9 @@
     "pay_from": "Salary starts on (staff only)",
     "left_on": "Left on (staff only)",
     "is_operator": "AJAX machine operator (staff only)",
-    "opening_date": "Opening balance as on"
+    "opening_date": "Opening balance as on",
+    "opening_side": "Opening balance is",
+    "opening_amount": "Opening balance (before the app)"
   },
   "options": {
     "party_kind": {
@@ -306,6 +308,14 @@
       "deposit_given": "Deposit given (tender, rent…)",
       "other_cost": "Other cost",
       "client_back": "Cheque returned / money back to a client"
+    },
+    "party_opening": {
+      "left": "Left for us to pay them",
+      "extra": "We had paid them extra"
+    },
+    "client_opening": {
+      "left": "Left for them to pay us",
+      "extra": "They had paid us extra"
     }
   },
   "users": {
@@ -820,7 +830,7 @@
   },
   "personal": {
     "title": "Personal expenses",
-    "lede": "Every rupee the owner took out of a bank or cash for personal use, with what it was spent on. Pick an account or a month to see where the money went.",
+    "lede": "Every rupee the owner took out of a bank or cash for personal use, with what it was spent on. Pick an account or a month to see where the money went, then Download PDF or Share ledger for just that, or with All accounts for everything.",
     "total": "Total spent",
     "totalFrom": "Spent from {account}",
     "allAccounts": "All accounts",
@@ -828,7 +838,12 @@
     "spentOn": "Spent on",
     "amount": "Amount",
     "none": "No personal expenses here.",
-    "noNote": "Not written down"
+    "noNote": "Not written down",
+    "ledgerOf": "Personal expenses: {account}",
+    "runningTotal": "Total so far",
+    "start": "Start of period",
+    "fromAccount": "Paid from {account}",
+    "inWords": "Total spent: {words}"
   },
   "party": {
     "withCharges": "{amount} to the party + {charges} bank charges = {total} out of the bank",
@@ -848,7 +863,7 @@
     "grandTotal": "Grand total",
     "empty": "No parties for this firm yet. Open a party below and add its first bill.",
     "openOther": "Party not in this list?",
-    "openOtherHint": "Pick it to add its first bill or payment. A brand-new party?",
+    "openOtherHint": "Pick it to add its first bill or payment. A brand-new party: Add party, above.",
     "addParty": "Add a new party",
     "noFirm": "No firm is set up yet. Add one in Setup.",
     "home": "All parties",
@@ -947,7 +962,7 @@
     "clickHint": "Click any row to open that client.",
     "empty": "No client bills or receipts for this firm yet. Open a client below and add their first bill.",
     "openOther": "Client not in this list?",
-    "openOtherHint": "Pick them to add their first bill or receipt. A brand-new client?",
+    "openOtherHint": "Pick them to add their first bill or receipt. A brand-new client: Add client, above.",
     "addClient": "Add a new client",
     "home": "All clients",
     "statuses": {
@@ -1007,7 +1022,8 @@
     "owe": "Remaining to pay {name}: {amount}",
     "payFull": "Pay full {amount}",
     "nothingOwed": "Nothing is due to {name} right now.",
-    "saved": "✓ Saved. Serial number {serial}."
+    "saved": "✓ Saved. Serial number {serial}.",
+    "added": "✓ {name} added."
   },
   "firm": {
     "switchLabel": "Working in {firm}. Tap to switch firm.",
@@ -1388,7 +1404,7 @@
     "deduction": "Deduction",
     "advanceLess": "Less advance",
     "deductionLess": "Less deduction",
-    "cuts": "Advances and deductions",
+    "cuts": "PF, advance and deduction",
     "net": "Net salary",
     "before": "From before",
     "beforeOwed": "Add: left to pay from before",
@@ -1415,7 +1431,10 @@
     "days": "Days",
     "typeDays": "Type days and OT",
     "perDay": "Pay per day",
-    "worksOut": "Works out to {amount}"
+    "worksOut": "Works out to {amount}",
+    "fromBefore": "Left to pay from before",
+    "extraBefore": "Paid extra before",
+    "workedNote": "{days} days, {ot} OT hrs"
   },
   "ledger": {
     "title": "Ledger",
@@ -2274,7 +2293,8 @@
     "title": "Opening balance of {name}",
     "lede": {
       "party": "What was left with this party in {firm} before you started using the app. Type it once.",
-      "client": "What was left with this client in {firm} before you started using the app. Type it once."
+      "client": "What was left with this client in {firm} before you started using the app. Type it once.",
+      "lender": "Money this person had lent {firm} before you started using the app, not yet returned. Type it once."
     },
     "now": {
       "left": "Opening balance now: {amount} on {date}",
@@ -2283,11 +2303,13 @@
     "side": "Before the app",
     "left": {
       "party": "We still had to pay them",
-      "client": "They still had to pay us"
+      "client": "They still had to pay us",
+      "lender": "We still had to return it to them"
     },
     "extra": {
       "party": "We had paid them extra",
-      "client": "They had paid us extra"
+      "client": "They had paid us extra",
+      "lender": "We had returned more than we borrowed"
     },
     "date": "As on",
     "dateHint": "Usually the day you started using the app.",
@@ -2465,7 +2487,8 @@
     "back": "Borrowed money",
     "inMonth": "Borrowed",
     "outMonth": "Returned",
-    "leftHint": "Left to return: {amount}"
+    "leftHint": "Left to return: {amount}",
+    "before": "Borrowed before the app"
   },
   "pdf": {
     "share": "Share ledger",
@@ -2497,6 +2520,62 @@
       "returned": "Handed back",
       "opening": "Balance from before",
       "round_off": "Round off (under ₹1)"
+    }
+  },
+  "addRecord": {
+    "vendor": {
+      "button": "Add party",
+      "title": "New party",
+      "hints": {
+        "opening_amount": "What was left with this party before the app, in the firm you are working in. Leave it empty if nothing.",
+        "opening_date": "Usually the day you started using the app."
+      }
+    },
+    "client": {
+      "button": "Add client",
+      "title": "New client",
+      "hints": {
+        "opening_amount": "What was left with this client before the app, in the firm you are working in. Leave it empty if nothing.",
+        "opening_date": "Usually the day you started using the app."
+      }
+    },
+    "lender": {
+      "button": "Add a person",
+      "title": "New person who lends money",
+      "hints": {
+        "opening_amount": "Money they had lent the firm you are working in before the app, not yet returned. Leave it empty if nothing.",
+        "opening_date": "Usually the day you started using the app."
+      }
+    },
+    "bank": {
+      "button": "Add bank",
+      "title": "New bank account"
+    },
+    "staff": {
+      "button": "Add staff",
+      "title": "New staff member",
+      "hints": {
+        "rate_paise": "Their salary per month.",
+        "pay_from": "Staff earn from this day. Left empty, they earn from the day they are added here.",
+        "opening_amount": "What was left to pay them, or paid them extra, before the app. Leave it empty if nothing. It counts from the month of the date below."
+      }
+    },
+    "operator": {
+      "button": "Add operator",
+      "title": "New AJAX machine operator",
+      "hints": {
+        "rate_paise": "Their salary per month.",
+        "pay_from": "Staff earn from this day. Left empty, they earn from the day they are added here.",
+        "opening_amount": "What was left to pay them, or paid them extra, before the app. Leave it empty if nothing. It counts from the month of the date below."
+      }
+    },
+    "worker": {
+      "button": "Add worker",
+      "title": "New worker",
+      "hints": {
+        "rate_paise": "The daily report's price for them, as in Setup, not what they are paid: their pay is typed on Salary → Skill.",
+        "opening_amount": "What was left to pay them, or paid them extra, before the app. Leave it empty if nothing. It counts from the month of the date below."
+      }
     }
   }
 }

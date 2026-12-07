@@ -76,7 +76,7 @@ export function PayList({ side, firm, people, accounts, account, theirs, today }
                 <td className="num">{p.done ? showPaise(p.done) : '–'}</td>
                 <td className="nowrap">{p.last ?? <span className="muted">–</span>}</td>
                 <td className={`num strong${p.left === 0 ? ' muted' : (p.left > 0) === pay ? ' minus' : ' plus'}`}>
-                  {p.left === 0 ? '–' : showPaise(pay && !p.firm ? p.left : Math.abs(p.left))}
+                  {p.left === 0 ? '–' : showPaise(!p.firm ? p.left : Math.abs(p.left))}
                   {p.left < 0 && <span className="balance-word">{t(p.firm ? `payList.${side}.firmExtra` : `${side}.statuses.extra`)}</span>}
                 </td>
                 <td className="pay-cell"><button type="button" className={`btn small${p.left > 0 ? '' : ' ghost'}`} aria-label={`${t(`payList.${side}.button`)}: ${p.name}`}>{t(`payList.${side}.button`)}</button></td>

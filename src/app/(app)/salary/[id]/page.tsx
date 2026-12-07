@@ -16,7 +16,7 @@ import { pfCut, pfRate, salaryLedger, salaryPeriod, salaryRow } from '@/lib/wage
 import { rupeesInWords } from '@/lib/words';
 import { showDate, todayInIndia } from '../../entries/data';
 import { showMonth } from '../../labour/data';
-import { BalanceCell, MoneyCell } from '../../party/shared';
+import { BalanceCell, MoneyCell, Stat } from '../../party/shared';
 import { payPeople } from '../../pay/actions';
 import { payAccounts } from '../../pay/data';
 import { addSalaryMoney, removeSalaryMoney } from '../actions';
@@ -50,6 +50,7 @@ export default async function SalarySlipPage({
   const staff = person.kind === 'staff';
   const period = salaryPeriod(staff ? asked : { month: asked.month ?? asked.from?.slice(0, 7) ?? today.slice(0, 7) }, today);
   const figures = salaryRow(person.person, period.from, period.to);
+  const cuts = figures.pf + figures.advance + figures.deduction;
   const ledger = salaryLedger(person.person);
   // What is left up to this month, offered beside the amount.
   const ledgerLeft = ledger.filter((m) => m.month <= today.slice(0, 7)).at(-1)?.balance ?? 0;
@@ -85,11 +86,32 @@ export default async function SalarySlipPage({
         actions={<Link href={`/salary/${id}/opening`} className="btn ghost">{t(person.opening ? 'labour.opening.change' : 'labour.opening.button')}</Link>}
         bar={<>
           <span className="cph-context"><span className="cph-figure-label">{t('salary.periodLabel')}</span> <b>{showDate(period.from)} – {showDate(period.to)}</b></span>
-          <span className="cph-figure"><span className="cph-figure-label">{t(ledgerLeft < 0 ? 'party.statuses.extra' : 'party.balance')}</span> <b className={ledgerLeft > 0 ? 'owe' : 'done'}>{showPaise(ledgerLeft)}</b></span>
+          <span className="cph-figure minor"><span className="cph-figure-label">{t('salary.salary')}</span> <b data-cph-to="earned">{showPaise(figures.salary)}</b></span>
+          <span className="cph-figure minor"><span className="cph-figure-label">{t('salary.cuts')}</span> <b data-cph-to="cuts">{showPaise(cuts)}</b></span>
+          <span className="cph-figure"><span className="cph-figure-label">{t(figures.balance < 0 ? 'party.statuses.extra' : 'party.balance')}</span> <b className={figures.balance > 0 ? 'owe' : 'done'} data-cph-to="balance">{showPaise(figures.balance)}</b></span>
           {working && (working.firm.runs_labour || !person.is_operator) && <a href="#money" className="btn">{t('quick.pay')}</a>}
         </>}
       >
         <PeriodBar path={`/salary/${id}`} period={period} today={today} t={t} monthOnly={!staff} current={staff ? current : undefined} />
+        {/* The period's sums as cards, as on a labour family's page (owner asked 2026-12-07); the same figures as the slip. */}
+        <div className="calc" aria-label={t('party.summary')}>
+          {figures.before !== 0 && <>
+            <Stat label={t(figures.before > 0 ? 'salary.fromBefore' : 'salary.extraBefore')} value={showPaise(figures.before)} tone={figures.before > 0 ? 'owe' : 'done'} />
+            <span className="op" aria-hidden="true">+</span>
+          </>}
+          <Stat label={t('salary.salary')} value={showPaise(figures.salary)} morph="earned"
+            note={staff ? undefined : t('salary.workedNote', { days: figures.days, ot: figures.otHours })} />
+          <span className="op" aria-hidden="true">−</span>
+          <Stat label={t('salary.cuts')} value={showPaise(cuts)} morph="cuts"
+            note={[figures.pf && `${t('salary.pf')} ${showPaise(figures.pf)}`, figures.advance && `${t('salary.advance')} ${showPaise(figures.advance)}`,
+              figures.deduction && `${t('salary.deduction')} ${showPaise(figures.deduction)}`].filter(Boolean).join(' · ') || undefined} />
+          <span className="op" aria-hidden="true">−</span>
+          <Stat label={t('salary.paid')} value={showPaise(figures.paid)} />
+          <span className="op" aria-hidden="true">=</span>
+          {figures.balance < 0
+            ? <Stat label={t('party.statuses.extra')} value={showPaise(figures.balance)} tone="done" note={t('labour.extraNote')} morph="balance" />
+            : <Stat label={t('party.balance')} value={showPaise(figures.balance)} tone={figures.balance > 0 ? 'owe' : 'done'} note={t(figures.balance > 0 ? 'party.balanceNote' : 'party.nothingLeft')} morph="balance" />}
+        </div>
       </CollapsiblePageHeader>
       {asked.error && <p className="banner bad">{t(`labour.errors.${asked.error}`)}</p>}
 

@@ -47,7 +47,7 @@ export function MoneyCell({ paise, strong = false, tone }: { paise: number; stro
   );
 }
 
-/** What is left after a payment, in words and colour. Extra paid to a party also carries a minus sign (owner decision 2026-11-06). */
+/** What is left after a payment, in words and colour. Extra paid to a party, or received from a client, carries a minus sign (owner decisions 2026-11-06, 2026-12-07). */
 export function BalanceCell({ paise: exact, t, side = 'party' }: { paise: number; t: T; side?: 'party' | 'client' | 'lender' }) {
   const paise = roundOffSmall(exact);
   if (paise === 0) return <MoneyCell paise={0} />;
@@ -57,7 +57,7 @@ export function BalanceCell({ paise: exact, t, side = 'party' }: { paise: number
     : `ledger.balanceWord.${side === 'party' ? (paise > 0 ? 'vendor.cr' : 'vendor.dr') : (paise > 0 ? 'client.dr' : 'client.cr')}`;
   return (
     <td className={`num strong ${weGet ? 'plus' : 'minus'}`}>
-      {showPaise(side === 'client' ? Math.abs(paise) : paise)}
+      {showPaise(paise)}
       <span className="balance-word">{t(word)}</span>
     </td>
   );

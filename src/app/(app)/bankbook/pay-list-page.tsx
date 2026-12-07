@@ -85,7 +85,7 @@ export async function PayListPage({ side, account: asked }: { side: 'party' | 'c
 
         <div className="stats">
           <Stat morph="due" label={t(`${side}.balance`)} value={showPaise(due)} tone={pay ? 'owe' : 'done'} />
-          {extra > 0 && <Stat label={t(`${side}.statuses.extra`)} value={showPaise(pay ? -extra : extra)} tone={pay ? 'done' : 'owe'} />}
+          {extra > 0 && <Stat label={t(`${side}.statuses.extra`)} value={showPaise(-extra)} tone={pay ? 'done' : 'owe'} />}
         </div>
 
       </CollapsiblePageHeader>

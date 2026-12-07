@@ -8,29 +8,29 @@ import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { showDate, todayInIndia } from '../../entries/data';
 import { saveOpening } from './actions';
-import { loadOpenings } from './data';
+import { loadOpenings, pageOf, sideOf } from './data';
 import { SubmitButton } from '@/components/submit-button';
 
 const ERRORS = new Set(['amount', 'date', 'reason', 'many', 'not_saved']);
 
-/** A party's or client's opening balance in the working firm: what was left with them before the app. Owner only. ?id= */
+/** A party's, client's or lender's opening balance in the working firm: what was left with them before the app. Owner only. ?id= */
 export default async function PartyOpeningPage({ searchParams }: { searchParams: Promise<{ id?: string; error?: string }> }) {
   await requireProfile('owner');
   const [{ id = '', error }, working, t] = await Promise.all([searchParams, getWorkingFirm(), getTranslations()]);
   if (!working) return <p className="empty">{t('party.noFirm')}</p>;
   const { firm } = working;
   const db = await createClient();
-  const { data: party } = await db.from('parties').select('id, name, kind').eq('id', id).in('kind', ['vendor', 'client', 'other']).maybeSingle();
+  const { data: party } = await db.from('parties').select('id, name, kind').eq('id', id).in('kind', ['vendor', 'client', 'other', 'lender']).maybeSingle();
   if (!party) notFound();
-  const side = party.kind === 'client' ? 'client' : 'party';
-  const openings = await loadOpenings(db, firm.id, party.id, side === 'client');
+  const side = sideOf(party.kind as string);
+  const openings = await loadOpenings(db, firm.id, party.id, side);
   const [opening] = openings;
   const amount = opening?.amount ?? 0;
   const save = saveOpening.bind(null, firm.id, party.id, crypto.randomUUID());
 
   return (
     <>
-      <Link href={`/${side}?id=${party.id}`} className="back"><Icon name="chevronLeft" size={16} /> {party.name}</Link>
+      <Link href={pageOf(side, party.id)} className="back"><Icon name="chevronLeft" size={16} /> {party.name}</Link>
       <h1>{t('partyOpening.title', { name: party.name })}</h1>
       <p className="lede">{t(`partyOpening.lede.${side}`, { firm: firm.name })}</p>
       {error && <p className="banner bad" role="alert">{ERRORS.has(error) ? t(`partyOpening.errors.${error}`) : error}</p>}

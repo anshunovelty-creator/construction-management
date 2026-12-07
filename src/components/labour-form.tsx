@@ -96,7 +96,10 @@ function pay(p: Person, line: LabourLine): number | null {
 export function LabourForm({ people, action }: { people: Person[]; action: Action }) {
   const t = useTranslations('report');
   const [state, formAction, pending] = useActionState(action, {});
-  const [lines, setLines] = useState(() => people.map((p): LabourLine => ({ partyId: p.id, mark: '', ot: '' })));
+  // Kept by person, so someone added from "+ Add worker" joins the list without losing marks already typed.
+  const [kept, setKept] = useState<LabourLine[]>([]);
+  const lines = people.map((p): LabourLine => kept.find((x) => x.partyId === p.id) ?? { partyId: p.id, mark: '', ot: '' });
+  const setLines = (next: (was: LabourLine[]) => LabourLine[]) => setKept(next(lines));
 
   // This site's people first; the rest are a tap away. With nobody known here yet, everyone is shown.
   const anyHere = people.some((p) => p.here);

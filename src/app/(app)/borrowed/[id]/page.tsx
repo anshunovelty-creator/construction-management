@@ -48,7 +48,10 @@ export default async function LenderPage({ params }: { params: Promise<{ id: str
         back={{ href: '/borrowed', label: t('borrowed.back') }}
         title={person?.name ?? t('borrowed.noName')}
         subtitle={firm.name}
-        actions={<PrintButton label={t('ledger.print')} />}
+        actions={<>
+          {person && profile.role === 'owner' && <ListLink href={`/party/opening?id=${person.id}`} className="btn ghost">{t('partyOpening.button')}</ListLink>}
+          <PrintButton label={t('ledger.print')} />
+        </>}
         bar={<>
           <span className="cph-figure"><span className="cph-figure-label">{t('borrowed.left')}</span> <b className={left > 0 ? 'owe' : 'done'}>{showPaise(left)}</b></span>
           {person?.is_active && accounts.length > 0 && <div className="quick-buttons no-print">
@@ -78,8 +81,8 @@ export default async function LenderPage({ params }: { params: Promise<{ id: str
               <tr key={r.entry_id}>
                 <td className="nowrap">{showDate(r.entry_date)}</td>
                 <td className="particulars">
-                  <strong>{t(r.amount > 0 ? 'borrowed.inMonth' : 'borrowed.outMonth')}</strong>
-                  {[names.accounts.get(r.money_account_id), r.reference].filter(Boolean).map((bit, i) => <span key={i} className="muted"> · {bit}</span>)}
+                  <strong>{t(!r.money_account_id ? 'borrowed.before' : r.amount > 0 ? 'borrowed.inMonth' : 'borrowed.outMonth')}</strong>
+                  {[names.accounts.get(r.money_account_id ?? ''), r.reference].filter(Boolean).map((bit, i) => <span key={i} className="muted"> · {bit}</span>)}
                   {r.narration && <span className="ledger-note">{r.narration}</span>}
                 </td>
                 <td className="nowrap"><ListLink href={`/entries/${r.entry_id}`} className="serial underline">{r.serial}</ListLink></td>

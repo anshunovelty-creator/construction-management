@@ -12,6 +12,7 @@ import { showDate, todayInIndia } from '../entries/data';
 import { Stat } from '../party/shared';
 import { loadAccounts, type Account, type BankMatch, type MoneyRow } from './data';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
+import { AddRecord } from '@/app/(app)/masters/add-record';
 
 const KINDS = ['bank', 'owner_cash', 'supervisor_cash'] as const;
 const held = (accounts: Account[]) => accounts.reduce((sum, a) => sum + a.balance, 0);
@@ -65,14 +66,14 @@ export default async function BankbooksPage() {
             ))}
             {profile.role === 'owner' && <MoneyPopup mode="out" personal button={t('bankbook.buttons.personal')} firm={working.firm} account="" owner today={today} save={postMoney}
               accounts={shown.filter((a) => a.is_active)} people={[]} />}
-            {profile.role === 'owner' && <Link href="/masters/money-accounts#add" className="btn big ghost"><Icon name="bank" /> {t('bankbook.addAccount')}</Link>}
+            <AddRecord kind="bank" firmId={working.firm.id} icon="bank" />
           </div></div>
         )}
       </CollapsiblePageHeader>
       {shown.length === 0 ? (
         <p className="card empty">
           {t('bankbook.empty')}{' '}
-          {profile.role === 'owner' && <Link href="/masters/money-accounts" className="underline">{t('party.goSetup')}</Link>}
+          <AddRecord kind="bank" firmId={working.firm.id} icon="bank" />
         </p>
       ) : (
         <>

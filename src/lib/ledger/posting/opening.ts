@@ -94,3 +94,32 @@ export function openingClientBalance(input: OpeningClientInput): EntryDraft {
   assertBalanced(draft);
   return draft;
 }
+
+export interface OpeningLoanInput {
+  id?: string;
+  firmId: string;
+  lenderId: string;
+  /** Money borrowed from this lender before the app and not yet returned. */
+  amountPaise: Paise;
+  asOf: string;
+}
+
+/** Money a lender had lent a firm before the app: the lender is named on the entry, as on every loan (the loan line keeps no party). */
+export function openingLoanBalance(input: OpeningLoanInput): EntryDraft {
+  assertDate(input.asOf, 'opening date');
+  assertNonZero(input.amountPaise, 'opening loan balance');
+  const draft: EntryDraft = {
+    id: input.id ?? crypto.randomUUID(),
+    entryType: 'opening',
+    entryDate: input.asOf,
+    firmId: input.firmId,
+    partyId: input.lenderId,
+    narration: 'Opening loan balance',
+    lines: [
+      { account: 'opening_balance', amountPaise: input.amountPaise, firmId: input.firmId },
+      { account: 'loan', amountPaise: -input.amountPaise, firmId: input.firmId },
+    ],
+  };
+  assertBalanced(draft);
+  return draft;
+}

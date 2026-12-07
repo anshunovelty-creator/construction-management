@@ -27,6 +27,9 @@ export const ENUMS = {
   worker_only: ['worker'],
   /** The kinds added on the Parties screen; workers and staff have their own screen. */
   party_main: ['vendor', 'client', 'lender'],
+  // Which way an opening balance stands, worded for a party (and staff) or a client.
+  party_opening: ['left', 'extra'],
+  client_opening: ['left', 'extra'],
   /** Not a database enum (a checked text column): for information only, pay is unaffected. */
   skill_level: ['skilled', 'unskilled'],
   /** Not a database enum (a checked text column): what a material is bought as. See ITEM_KINDS. */
@@ -176,6 +179,19 @@ export const MASTERS: Record<string, MasterDef> = {
     fields: [{ name: 'rate_bp', kind: 'percent', required: true }, { name: 'section', kind: 'text' }, active],
   },
 };
+
+/**
+ * The opening balance asked when a party, client, lender, staff member or worker is added from its own page (owner
+ * decision 2026-12-07): above zero still to pay, to come or to return. As today, only the owner sets a party's,
+ * client's or lender's (one per firm, in the firm being worked in); the owner and office a person's salary opening.
+ * A bank's is OPENING_FIELDS, asked by every new account.
+ */
+export function openingFieldsFor(slug: string, kind: string, role: AppRole): Field[] {
+  const person = slug === 'workers' && (role === 'owner' || role === 'office');
+  if (!person && !(slug === 'parties' && role === 'owner')) return [];
+  const side: Field[] = kind === 'lender' ? [] : [{ name: 'opening_side', kind: 'enum', enum: kind === 'client' ? 'client_opening' : 'party_opening' }];
+  return [...side, { name: 'opening_amount', kind: 'rupees', allowZero: true }, { name: 'opening_date', kind: 'date' }];
+}
 
 /** Whether this person may open a Setup screen, and change what is on it. The database has the final say. */
 export const mayView = (def: MasterDef, role: AppRole) => role !== 'supervisor' || Boolean(def.supervisor);

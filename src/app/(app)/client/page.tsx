@@ -125,7 +125,7 @@ export default async function ClientPage({ searchParams }: { searchParams: Promi
           {profile.role === 'owner' && <Link href={`/party/opening?id=${client.id}`} className="btn ghost small">{t('partyOpening.button')}</Link>}
         </>}
         bar={<>
-          <span className="cph-figure"><span className="cph-figure-label">{t(f.balance < 0 ? 'client.statuses.extra' : 'client.balance')}</span> <b className={f.balance < 0 ? 'owe' : 'done'} data-cph-to="balance">{showPaise(Math.abs(f.balance))}</b></span>
+          <span className="cph-figure"><span className="cph-figure-label">{t(f.balance < 0 ? 'client.statuses.extra' : 'client.balance')}</span> <b className={f.balance < 0 ? 'owe' : 'done'} data-cph-to="balance">{showPaise(f.balance)}</b></span>
           <ReceiveMoney
             name={client.name}
             firm={firm.name}
@@ -154,7 +154,7 @@ export default async function ClientPage({ searchParams }: { searchParams: Promi
             note={f.lastPayment ? t('client.lastOn', { date: showDate(f.lastPayment) }) : t('client.nothingReceived')} />
           <span className="op" aria-hidden="true">=</span>
           {f.balance < 0
-            ? <Stat label={t('client.statuses.extra')} value={showPaise(-f.balance)} tone="owe" note={t('client.extraNote')} morph="balance" />
+            ? <Stat label={t('client.statuses.extra')} value={showPaise(f.balance)} tone="owe" note={t('client.extraNote')} morph="balance" />
             : <Stat label={t('client.balance')} value={showPaise(f.balance)} tone={f.balance > 0 ? 'due' : 'done'} note={t(f.balance > 0 ? 'client.balanceNote' : 'client.nothingLeft')} morph="balance" />}
         </div>
       </CollapsiblePageHeader>

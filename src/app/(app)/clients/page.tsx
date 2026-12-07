@@ -13,6 +13,7 @@ import { showDate } from '../entries/data';
 import { loadFirmClients, MoneyCell, PercentBar, Stat, StatusPill } from '../party/shared';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { BarFigure } from '@/app/(app)/party/shared';
+import { AddRecord } from '@/app/(app)/masters/add-record';
 
 /** Every client who owes the working firm, one line each: the client side of the party list. */
 export default async function ClientIndexPage() {
@@ -42,14 +43,15 @@ export default async function ClientIndexPage() {
           <BarFigure size="wide" label={t('client.total')} value={showPaise(sum.total)} to="total" />
           <BarFigure size="minor" label={t('client.received')} value={showPaise(sum.paid)} tone="done" to="paid" />
           <BarFigure label={t('client.balance')} value={showPaise(sum.toPay + fromFirms)} tone="done" to="balance" />
-          {sum.extra > 0 && <BarFigure size="wide" label={t('client.statuses.extra')} value={showPaise(sum.extra)} tone="owe" to="extra" />}
+          {sum.extra > 0 && <BarFigure size="wide" label={t('client.statuses.extra')} value={showPaise(-sum.extra)} tone="owe" to="extra" />}
         </>}>
       <p className="lede">{t('client.indexLede')}</p>
+      <div className="quick-add no-print"><div className="quick-buttons"><AddRecord kind="client" icon="clients" /></div></div>
       {clients.length > 0 && <div className="stats">
         <Stat morph="total" label={t('client.total')} value={showPaise(sum.total)} note={t('client.clientCount', { count: clients.length })} />
         <Stat morph="paid" label={t('client.received')} value={showPaise(sum.paid)} note={t('party.percentNote', { percent: sum.percentPaid })} tone="done" />
         <Stat morph="balance" label={t('client.balance')} value={showPaise(sum.toPay + fromFirms)} note={fromFirms > 0 ? t('client.balanceNoteFirms', { amount: showPaise(fromFirms) }) : t('client.balanceNote')} tone="due" />
-        {sum.extra > 0 && <Stat morph="extra" label={t('client.statuses.extra')} value={showPaise(sum.extra)} note={t('client.extraNote')} tone="owe" />}
+        {sum.extra > 0 && <Stat morph="extra" label={t('client.statuses.extra')} value={showPaise(-sum.extra)} note={t('client.extraNote')} tone="owe" />}
       </div>}
 
       </CollapsiblePageHeader>
@@ -90,7 +92,7 @@ export default async function ClientIndexPage() {
                     <MoneyCell paise={f.total} />
                     <MoneyCell paise={f.paid} />
                     <MoneyCell paise={Math.max(f.balance, 0)} strong tone="plus" />
-                    <MoneyCell paise={Math.max(-f.balance, 0)} strong tone="minus" />
+                    <MoneyCell paise={Math.min(f.balance, 0)} strong tone="minus" />
                     <td><PercentBar percent={f.percentPaid} /></td>
                     <td><StatusPill status={f.status} t={t} side="client" /></td>
                     <td className="nowrap">{f.lastPayment ? showDate(f.lastPayment) : <span className="muted">–</span>}</td>
@@ -121,7 +123,7 @@ export default async function ClientIndexPage() {
                   <MoneyCell paise={sum.total} />
                   <MoneyCell paise={sum.paid} />
                   <MoneyCell paise={sum.toPay + fromFirms} strong tone="plus" />
-                  <MoneyCell paise={sum.extra} strong tone="minus" />
+                  <MoneyCell paise={-sum.extra} strong tone="minus" />
                   <td className="num">{sum.percentPaid}%</td>
                   <td colSpan={2} />
                 </tr>
@@ -138,7 +140,7 @@ export default async function ClientIndexPage() {
         <SearchSelect id="open-id" name="id" required options={(all ?? []).map((c) => ({ value: c.id, label: c.name }))} />
         <button type="submit" className="btn ghost">{t('party.open')} ►</button>
         <p className="hint">
-          {t('client.openOtherHint')} <Link href="/masters/parties" className="underline">{t('client.addClient')}</Link>
+          {t('client.openOtherHint')}
         </p>
       </form>
     </>
