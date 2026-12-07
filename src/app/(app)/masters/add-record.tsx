@@ -32,8 +32,10 @@ export async function AddRecord({ kind, firmId, defaults = {}, icon }: { kind: A
   const def = getMaster(slug, profile.role);
   if (!def || !mayEdit(def, profile.role) || (kind === 'bank' && !firmId)) return null;
   const preset: Record<string, string> = kind === 'bank' ? { kind: 'bank', firm_id: firmId! }
-    : kind === 'operator' ? { kind: 'staff', is_operator: 'on' } : { kind };
-  const hidden = new Set([...Object.keys(preset), 'kind', 'is_active', 'is_operator', 'firm_id', ...(SKIP[kind] ?? [])]);
+    : kind === 'operator' ? { kind: 'staff', is_operator: 'on' }
+    // Staff added on Salary are the owner's list, at what they are really paid (owner decision 2026-12-07).
+    : kind === 'staff' ? { kind, staff_list: 'salary' } : { kind };
+  const hidden = new Set([...Object.keys(preset), 'kind', 'is_active', 'is_operator', 'staff_list', 'firm_id', ...(SKIP[kind] ?? [])]);
   const fields = [
     ...def.fields.filter((f) => !hidden.has(f.name)),
     ...(kind === 'bank' ? OPENING_FIELDS : openingFieldsFor(slug, preset.kind!, profile.role)),

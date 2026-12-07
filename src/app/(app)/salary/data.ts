@@ -40,7 +40,7 @@ const endOfMonth = (date: string) => `${date.slice(0, 7)}-${String(daysInMonth(d
 export async function loadSalaryPeople(db: Db, today: string, id?: string, thisMonth = false) {
   const one = (column: string): [string, string] | undefined => (id ? [column, id] : undefined);
   const [parties, months, money, pf, pfRates, openings] = await Promise.all([
-    allRows<Omit<SalaryParty, 'kind'> & { kind: string }>(db, 'parties', ['name', 'id'], one('id')),
+    allRows<Omit<SalaryParty, 'kind'> & { kind: string; staff_list?: string }>(db, 'parties', ['name', 'id'], one('id')),
     allRows<TypedMonth & { party_id: string }>(db, 'salary_months', ['month', 'id'], one('party_id')),
     allRows<MoneyLine>(db, 'salary_money', ['money_date', 'created_at'], one('party_id')),
     allRows<PfSwitch & { party_id: string }>(db, 'salary_pf', ['from_month'], one('party_id')),
@@ -48,7 +48,8 @@ export async function loadSalaryPeople(db: Db, today: string, id?: string, thisM
     allRows<SalaryOpening & { party_id: string; note: string }>(db, 'salary_openings', ['party_id'], one('party_id')),
   ]);
   const of = <T extends { party_id: string }>(rows: T[], partyId: string) => rows.filter((r) => r.party_id === partyId);
-  return parties.filter((p): p is SalaryParty => p.kind === 'worker' || p.kind === 'staff').map((p) => {
+  // Staff kept for the daily report only (the supervisor's rate) are not paid from here (owner decision 2026-12-07).
+  return parties.filter((p): p is SalaryParty => (p.kind === 'worker' || p.kind === 'staff') && p.staff_list !== 'report').map((p) => {
     const mine = { months: of(months, p.id), money: of(money, p.id), pf: of(pf, p.id) };
     const dates = [...mine.months.map((m) => m.month), ...mine.money.map((m) => m.money_date)].sort();
     // Staff earn from the day they were added (or first paid); while active, to the end of this month.

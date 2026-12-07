@@ -25,6 +25,8 @@ export const ENUMS = {
   worker_kind: ['worker', 'staff'],
   /** The same list for a supervisor, who does not see staff: what they are paid is not theirs to see. */
   worker_only: ['worker'],
+  /** Not a database enum (a checked text column): which list a staff member is on (owner decision 2026-12-07). */
+  staff_list: ['both', 'report', 'salary'],
   /** The kinds added on the Parties screen; workers and staff have their own screen. */
   party_main: ['vendor', 'client', 'lender'],
   // Which way an opening balance stands, worded for a party (and staff) or a client.
@@ -113,7 +115,7 @@ export const MASTERS: Record<string, MasterDef> = {
     ownerOnly: false,
     supervisor: true,
     kinds: ENUMS.worker_kind,
-    list: ['name', 'kind', 'skill_level', 'skill', 'rate_paise', 'site_id', 'phone', 'is_active'],
+    list: ['name', 'kind', 'staff_list', 'skill_level', 'skill', 'rate_paise', 'site_id', 'phone', 'is_active'],
     fields: [
       { name: 'kind', kind: 'enum', enum: 'worker_kind', required: true },
       { name: 'name', kind: 'text', required: true },
@@ -128,6 +130,8 @@ export const MASTERS: Record<string, MasterDef> = {
       { name: 'left_on', kind: 'date' },
       // Staff: an AJAX machine operator, listed on Salary → Operators and paid by the firm that runs the machines.
       { name: 'is_operator', kind: 'checkbox' },
+      // Staff: the daily report (the supervisor's rate, the site's cost), Salary (what is really paid), or both.
+      { name: 'staff_list', kind: 'enum', enum: 'staff_list' },
       active,
     ],
   },
@@ -203,8 +207,8 @@ export function getMaster(slug: string, role?: AppRole): MasterDef | undefined {
   const def = Object.hasOwn(MASTERS, slug) ? MASTERS[slug] : undefined;
   if (slug !== 'workers' || role !== 'supervisor' || !def) return def;
   return {
-    ...def, kinds: ENUMS.worker_only,
-    fields: def.fields.filter((f) => f.name !== 'pay_from' && f.name !== 'left_on' && f.name !== 'is_operator').map((f) => (f.name === 'kind' ? { name: 'kind', kind: 'enum', enum: 'worker_only', required: true } : f)),
+    ...def, kinds: ENUMS.worker_only, list: def.list.filter((c) => c !== 'staff_list'),
+    fields: def.fields.filter((f) => f.name !== 'pay_from' && f.name !== 'left_on' && f.name !== 'is_operator' && f.name !== 'staff_list').map((f) => (f.name === 'kind' ? { name: 'kind', kind: 'enum', enum: 'worker_only', required: true } : f)),
   };
 }
 

@@ -58,13 +58,15 @@ export async function buildBook(db: Db, t: T, names: Names): Promise<ArrayBuffer
     allRows<UseRow>(db, 'material_use', ['use_date', 'created_at']),
     db.from('materials').select('id, name, unit:units(name)').returns<{ id: string; name: string; unit: { name: string } | null }[]>(),
   ]);
-  const [work, days, staffDays, costs, notes, { data: unitData }] = await Promise.all([
+  const [work, days, staffDays, costs, notes, { data: unitData }, staffParties] = await Promise.all([
     allRows<WorkRow>(db, 'work_done', ['work_date', 'created_at']),
     allRows<DayRow>(db, 'labour_day', ['work_date', 'created_at']),
     allRows<{ labour_day_id: string; amount_paise: number | string }>(db, 'labour_day_staff', ['labour_day_id']),
     allRows<CostRow>(db, 'other_cost', ['work_date', 'created_at']),
     allRows<{ site_id: string; work_date: string; note: string }>(db, 'report_note', ['work_date']),
     db.from('units').select('id, name'),
+    // Every staff record, also those kept for the daily report only (not on Salary), so their days count as staff.
+    allRows<{ id: string }>(db, 'parties', ['id'], ['kind', 'staff']),
   ]);
   const [assetIn, assetMoves] = await Promise.all([
     allRows<ArrivalRow>(db, 'asset_in_rows', ['entry_date', 'id']),
@@ -591,7 +593,7 @@ export async function buildBook(db: Db, t: T, names: Names): Promise<ArrayBuffer
   if (reportSites.length > 0) {
     const unitName = new Map((unitData ?? []).map((u) => [u.id as string, u.name as string]));
     const staffPay = new Map(staffDays.map((x) => [x.labour_day_id, Number(x.amount_paise)]));
-    const staffIds = new Set(salaryPeople.filter((p) => p.kind === 'staff').map((p) => p.id));
+    const staffIds = new Set(staffParties.map((p) => p.id));
     // A used line is valued at its own rate, else the average rate of what had arrived at the site by that day, as on the report.
     const averages = new Map<string, number | null>();
     const rateOn = (r: UseRow) => {

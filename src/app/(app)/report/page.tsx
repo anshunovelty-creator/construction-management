@@ -173,7 +173,7 @@ async function ReportBody({ profile, site, date, today, error: errorParam, mater
     db.from('work_done').select('id, activity, location, measurement, quantity, unit_id, rate_paise, amount_paise, created_by, created_at')
       .eq('site_id', site.id).eq('work_date', date).order('created_at').returns<WorkRow[]>(),
     // Staff first, then workers, by name: the order of the site sheet.
-    db.from('parties').select('id, name, kind, rate_paise, site_id, is_operator').in('kind', ['staff', 'worker']).eq('is_active', true)
+    db.from('parties').select('id, name, kind, rate_paise, site_id, is_operator').in('kind', ['staff', 'worker']).eq('is_active', true).neq('staff_list', 'salary')
       .order('kind', { ascending: false }).order('name').returns<PersonRow[]>(),
     // A supervisor cannot read staff in parties: they come with their salary from app_site_staff.
     office ? Promise.resolve({ data: null }) : db.rpc('app_site_staff'),

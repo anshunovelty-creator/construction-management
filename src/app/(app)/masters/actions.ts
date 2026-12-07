@@ -58,6 +58,9 @@ async function writeMaster(slug: string, id: string | null, data: FormData): Pro
     return { fail: { errors: { left_on: 'left_on_needed' }, values } };
   }
 
+  // Only staff are on one list; everyone else (and staff left unset) is on both.
+  if (slug === 'workers' && 'staff_list' in parsed.values && (parsed.values.kind !== 'staff' || !parsed.values.staff_list)) parsed.values.staff_list = 'both';
+
   const db = await createClient();
   const { data: added, error } = id
     ? await db.from(def.table).update(parsed.values as Record<string, unknown>).eq('id', id).select('*').maybeSingle()

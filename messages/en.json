@@ -203,6 +203,7 @@
     "pay_from": "Salary starts on (staff only)",
     "left_on": "Left on (staff only)",
     "is_operator": "AJAX machine operator (staff only)",
+    "staff_list": "Staff list",
     "opening_date": "Opening balance as on",
     "opening_side": "Opening balance is",
     "opening_amount": "Opening balance (before the app)"
@@ -274,6 +275,11 @@
     },
     "worker_only": {
       "worker": "Worker (paid by the hour)"
+    },
+    "staff_list": {
+      "both": "Daily report and Salary",
+      "report": "Daily report only (supervisor's rate)",
+      "salary": "Salary only (what we pay)"
     },
     "skill_level": {
       "skilled": "Skilled",
@@ -2403,7 +2409,8 @@
     "hints": {
       "pay_from": "Staff earn from this day. Left empty, they earn from the day they are added here.",
       "left_on": "The day they left. Their salary counts up to this day; their ledger and payments are kept. Untick Active as well to take them off the lists once nothing is left to pay.",
-      "is_operator": "Tick for staff who run the AJAX machines. They are listed and paid under Salary → Operators, from the firm that runs the machines, and are left off the daily report."
+      "is_operator": "Tick for staff who run the AJAX machines. They are listed and paid under Salary → Operators, from the firm that runs the machines, and are left off the daily report.",
+      "staff_list": "Staff only. Daily report only: the supervisor marks them at this rate, the site's cost, and they are not on Salary. Salary only: what we really pay, with their slip and opening balance, not on the daily report. The same person can be kept once on each list."
     }
   },
   "accountForm": {
