@@ -25,7 +25,7 @@ export const ENUMS = {
   worker_kind: ['worker', 'staff'],
   /** The same list for a supervisor, who does not see staff: what they are paid is not theirs to see. */
   worker_only: ['worker'],
-  /** Not a database enum (a checked text column): which list a staff member is on (owner decision 2026-12-07). */
+  /** Not a database enum (a checked text column): which list a staff member (2026-12-07) or worker (2026-12-08) is on. */
   staff_list: ['both', 'report', 'salary'],
   /** The kinds added on the Parties screen; workers and staff have their own screen. */
   party_main: ['vendor', 'client', 'lender'],
@@ -130,7 +130,7 @@ export const MASTERS: Record<string, MasterDef> = {
       { name: 'left_on', kind: 'date' },
       // Staff: an AJAX machine operator, listed on Salary → Operators and paid by the firm that runs the machines.
       { name: 'is_operator', kind: 'checkbox' },
-      // Staff: the daily report (the supervisor's rate, the site's cost), Salary (what is really paid), or both.
+      // Staff and workers: the daily report (the supervisor's rate, the site's cost), Salary (what is really paid), or both.
       { name: 'staff_list', kind: 'enum', enum: 'staff_list' },
       active,
     ],
@@ -190,8 +190,9 @@ export const MASTERS: Record<string, MasterDef> = {
  * client's or lender's (one per firm, in the firm being worked in); the owner and office a person's salary opening.
  * A bank's is OPENING_FIELDS, asked by every new account.
  */
-export function openingFieldsFor(slug: string, kind: string, role: AppRole): Field[] {
-  const person = slug === 'workers' && (role === 'owner' || role === 'office');
+export function openingFieldsFor(slug: string, kind: string, role: AppRole, list?: string): Field[] {
+  // Someone on the daily report only is not paid from Salary, so has no salary opening.
+  const person = slug === 'workers' && (role === 'owner' || role === 'office') && list !== 'report';
   if (!person && !(slug === 'parties' && role === 'owner')) return [];
   const side: Field[] = kind === 'lender' ? [] : [{ name: 'opening_side', kind: 'enum', enum: kind === 'client' ? 'client_opening' : 'party_opening' }];
   return [...side, { name: 'opening_amount', kind: 'rupees', allowZero: true }, { name: 'opening_date', kind: 'date' }];

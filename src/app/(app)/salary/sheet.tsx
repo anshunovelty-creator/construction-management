@@ -156,7 +156,7 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
           ))}
         </nav>
         <p className="lede">{tab === 'operator' ? t('salary.ledeOperators', { firm: working?.firm.name ?? '' }) : t(kind === 'staff' ? 'salary.ledeStaff' : 'salary.ledeLabour')}</p>
-        <div className="quick-add no-print"><div className="quick-buttons"><AddRecord kind={tab} icon="people" /></div></div>
+        <div className="quick-add no-print"><div className="quick-buttons"><AddRecord kind={tab === 'worker' ? 'skill' : tab} icon="people" /></div></div>
         {asked.taxError && <p className="banner bad" role="alert">{asked.taxError}</p>}
         {asked.error && <p className="banner bad">{t(`labour.errors.${asked.error}`)}</p>}
         <PeriodBar path={path} period={period} today={today} t={t} monthOnly={labour} current={labour ? undefined : current} />

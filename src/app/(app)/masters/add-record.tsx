@@ -9,10 +9,10 @@ import { addRecord } from './actions';
 import { loadChoices } from './options';
 
 /** What each kind of record is, on the page that adds it. */
-export type AddKind = 'vendor' | 'client' | 'lender' | 'bank' | 'staff' | 'operator' | 'worker';
+export type AddKind = 'vendor' | 'client' | 'lender' | 'bank' | 'staff' | 'operator' | 'worker' | 'skill';
 
 const SLUG: Record<AddKind, string> = {
-  vendor: 'parties', client: 'parties', lender: 'parties', bank: 'money-accounts', staff: 'workers', operator: 'workers', worker: 'workers',
+  vendor: 'parties', client: 'parties', lender: 'parties', bank: 'money-accounts', staff: 'workers', operator: 'workers', worker: 'workers', skill: 'workers',
 };
 /** Boxes a kind does not ask, beside the ones the page fixes. */
 const SKIP: Partial<Record<AddKind, string[]>> = {
@@ -20,6 +20,8 @@ const SKIP: Partial<Record<AddKind, string[]>> = {
   staff: ['skill_level', 'skill', 'left_on'],
   operator: ['skill_level', 'skill', 'left_on', 'site_id'],
   worker: ['pay_from', 'left_on'],
+  // Salary → Skill: their pay per day is typed on the sheet, so the report's rate is not asked.
+  skill: ['pay_from', 'left_on', 'rate_paise', 'site_id'],
 };
 
 /**
@@ -33,12 +35,15 @@ export async function AddRecord({ kind, firmId, defaults = {}, icon }: { kind: A
   if (!def || !mayEdit(def, profile.role) || (kind === 'bank' && !firmId)) return null;
   const preset: Record<string, string> = kind === 'bank' ? { kind: 'bank', firm_id: firmId! }
     : kind === 'operator' ? { kind: 'staff', is_operator: 'on' }
-    // Staff added on Salary are the owner's list, at what they are really paid (owner decision 2026-12-07).
-    : kind === 'staff' ? { kind, staff_list: 'salary' } : { kind };
+    // Staff and workers added on Salary are the owner's list, at what they are really paid (owner decision 2026-12-07,
+    // workers 2026-12-08); a worker added on the daily report is the report's.
+    : kind === 'staff' ? { kind, staff_list: 'salary' }
+    : kind === 'skill' ? { kind: 'worker', staff_list: 'salary' }
+    : kind === 'worker' ? { kind, staff_list: 'report' } : { kind };
   const hidden = new Set([...Object.keys(preset), 'kind', 'is_active', 'is_operator', 'staff_list', 'firm_id', ...(SKIP[kind] ?? [])]);
   const fields = [
     ...def.fields.filter((f) => !hidden.has(f.name)),
-    ...(kind === 'bank' ? OPENING_FIELDS : openingFieldsFor(slug, preset.kind!, profile.role)),
+    ...(kind === 'bank' ? OPENING_FIELDS : openingFieldsFor(slug, preset.kind!, profile.role, preset.staff_list)),
   ];
   const [choices, t] = await Promise.all([loadChoices(await createClient(), fields), getTranslations()]);
   return (

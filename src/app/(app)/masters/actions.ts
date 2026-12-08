@@ -29,7 +29,9 @@ async function writeMaster(slug: string, id: string | null, data: FormData): Pro
   if (!def || !mayEdit(def, profile.role)) return { fail: { errors: { _form: 'not_allowed' } } };
 
   const values = submittedValues(data);
-  const parsed = parseFields(def.fields, data);
+  // A worker on Salary only has their pay per day typed on Salary → Skill: the report's rate is not theirs to ask.
+  const salaryOnly = slug === 'workers' && data.get('kind') === 'worker' && data.get('staff_list') === 'salary';
+  const parsed = parseFields(salaryOnly ? def.fields.map((f) => (f.name === 'rate_paise' ? { ...f, required: false } : f)) : def.fields, data);
   if (!parsed.ok) return { fail: { errors: parsed.errors, values } };
   const broken = slug === 'money-accounts' ? moneyAccountErrors(parsed.values) : null;
   if (broken) return { fail: { errors: broken, values } };
@@ -58,8 +60,10 @@ async function writeMaster(slug: string, id: string | null, data: FormData): Pro
     return { fail: { errors: { left_on: 'left_on_needed' }, values } };
   }
 
-  // Only staff are on one list; everyone else (and staff left unset) is on both.
-  if (slug === 'workers' && 'staff_list' in parsed.values && (parsed.values.kind !== 'staff' || !parsed.values.staff_list)) parsed.values.staff_list = 'both';
+  // Staff and workers are on the daily report, Salary, or both (left unset); a worker a supervisor adds is on the report
+  // only, as Salary → Skill is the owner's list (owner decision 2026-12-08).
+  if (slug === 'workers' && 'staff_list' in parsed.values && !parsed.values.staff_list) parsed.values.staff_list = 'both';
+  if (slug === 'workers' && !id && profile.role === 'supervisor') parsed.values.staff_list = 'report';
 
   const db = await createClient();
   const { data: added, error } = id
@@ -103,7 +107,7 @@ export async function addRecord(slug: string, preset: Record<string, string>, _s
   data.set('is_active', 'on');
   const values = submittedValues(data);
   const kind = String(data.get('kind') ?? '');
-  const asked = openingFieldsFor(slug, kind, profile.role);
+  const asked = openingFieldsFor(slug, kind, profile.role, String(data.get('staff_list') ?? ''));
   let opening: { amountPaise: number; asOf: string } | null = null;
   if (asked.length) {
     const parsed = parseFields(asked, data);

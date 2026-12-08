@@ -92,7 +92,8 @@ it('lets a supervisor keep materials, units and workers in Setup, but not vendor
   await as(`insert into materials (name) values ('Tiles')`);
   expect((await as(`update materials set name = 'Cement OPC' where id = $1`, [cement])).affectedRows).toBe(1);
   await as(`insert into units (name) values ('Trip')`);
-  await as(`insert into parties (kind, name, rate_paise) values ('worker', 'Raju', 70000)`);
+  // On the daily report only: Salary → Skill is the owner's list (2026-12-08).
+  await as(`insert into parties (kind, name, rate_paise, staff_list) values ('worker', 'Raju', 70000, 'report')`);
   expect((await as(`update parties set name = 'Raju K' where name = 'Raju'`)).affectedRows).toBe(1);
   await expect(as(`insert into parties (kind, name) values ('vendor', 'Some Shop')`)).rejects.toThrow('row-level security');
   expect((await as(`update parties set name = 'X' where id = $1`, [seed.ansari])).affectedRows).toBe(0);

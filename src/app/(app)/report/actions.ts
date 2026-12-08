@@ -61,7 +61,7 @@ export async function addLabour(siteId: string, date: string, _state: LineState,
   const db = await createClient();
   // Staff are not in a supervisor's parties list: they come from app_site_staff, and the database works out their day.
   const [{ data: workers }, { data: staff }] = await Promise.all([
-    db.from('parties').select('id, rate_paise').eq('kind', 'worker').in('id', lines.map((l) => l.partyId)),
+    db.from('parties').select('id, rate_paise').eq('kind', 'worker').neq('staff_list', 'salary').in('id', lines.map((l) => l.partyId)),
     db.rpc('app_site_staff'),
   ]);
   const person = new Map<string, { id: string; kind: 'worker' | 'staff'; rate: number | null }>([

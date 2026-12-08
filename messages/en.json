@@ -203,7 +203,7 @@
     "pay_from": "Salary starts on (staff only)",
     "left_on": "Left on (staff only)",
     "is_operator": "AJAX machine operator (staff only)",
-    "staff_list": "Staff list",
+    "staff_list": "On which list",
     "opening_date": "Opening balance as on",
     "opening_side": "Opening balance is",
     "opening_amount": "Opening balance (before the app)"
@@ -2410,7 +2410,7 @@
       "pay_from": "Staff earn from this day. Left empty, they earn from the day they are added here.",
       "left_on": "The day they left. Their salary counts up to this day; their ledger and payments are kept. Untick Active as well to take them off the lists once nothing is left to pay.",
       "is_operator": "Tick for staff who run the AJAX machines. They are listed and paid under Salary → Operators, from the firm that runs the machines, and are left off the daily report.",
-      "staff_list": "Staff only. Daily report only: the supervisor marks them at this rate, the site's cost, and they are not on Salary. Salary only: what we really pay, with their slip and opening balance, not on the daily report. The same person can be kept once on each list."
+      "staff_list": "Daily report only: the supervisor marks them at this rate, the site's cost, and they are not on Salary. Salary only: what we really pay, with their slip and opening balance, not on the daily report (a worker's pay per day is typed on Salary → Skill, so their rate can be left empty). The same person can be kept once on each list."
     }
   },
   "accountForm": {
@@ -2580,7 +2580,13 @@
       "button": "Add worker",
       "title": "New worker",
       "hints": {
-        "rate_paise": "The daily report's price for them, as in Setup, not what they are paid: their pay is typed on Salary → Skill.",
+        "rate_paise": "The daily report's price for them, not what they are paid. They are on the daily report only; workers we pay are added on Salary → Skill."
+      }
+    },
+    "skill": {
+      "button": "Add worker",
+      "title": "New worker on Skill",
+      "hints": {
         "opening_amount": "What was left to pay them, or paid them extra, before the app. Leave it empty if nothing. It counts from the month of the date below."
       }
     }
