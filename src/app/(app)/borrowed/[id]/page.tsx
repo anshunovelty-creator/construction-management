@@ -6,6 +6,7 @@ import { ListLink } from '@/components/list-link';
 import { MoneyPopup } from '@/components/money-popup';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { PrintButton } from '@/components/print-button';
+import { StatementBody } from '@/components/statement-body';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
@@ -75,9 +76,8 @@ export default async function LenderPage({ params }: { params: Promise<{ id: str
               <th className="num">{t('borrowed.left')}</th>
             </tr>
           </thead>
-          <tbody>
-            {lines.length === 0 && <tr><td colSpan={6} className="muted">{t('borrowed.none')}</td></tr>}
-            {lines.map((r) => (
+          <StatementBody
+            rows={lines.length === 0 ? [<tr key="none"><td colSpan={6} className="muted">{t('borrowed.none')}</td></tr>] : lines.map((r) => (
               <tr key={r.entry_id}>
                 <td className="nowrap">{showDate(r.entry_date)}</td>
                 <td className="particulars">
@@ -91,16 +91,13 @@ export default async function LenderPage({ params }: { params: Promise<{ id: str
                 <BalanceCell paise={r.left} t={t} side="lender" />
               </tr>
             ))}
-          </tbody>
-          <tfoot>
-            <tr>
+            closing={<tr>
               <td className="nowrap">{showDate(today)}</td>
               <td colSpan={2}><strong>{t('ledger.closingBalance')}</strong></td>
               <MoneyCell paise={borrowed} strong />
               <MoneyCell paise={borrowed - left} strong />
               <BalanceCell paise={left} t={t} side="lender" />
-            </tr>
-          </tfoot>
+            </tr>} />
         </table>
       </div>
       <p className="muted ledger-printed">{t('ledger.printedOn', { date: showDate(today) })}</p>

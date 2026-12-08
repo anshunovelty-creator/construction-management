@@ -38,7 +38,7 @@ export default async function TdsPage({ searchParams }: { searchParams: Promise<
   const today = todayInIndia();
   const query = db.from('tds_rows').select('*').eq('firm_id', working.firm.id);
   const [{ data }, { data: taxes }, names, accounts] = await Promise.all([
-    query.order('entry_date').order('serial').returns<TdsRow[]>(),
+    query.order('entry_date', { ascending: false }).order('serial', { ascending: false }).returns<TdsRow[]>(),
     db.from('tax_rows').select('firm_id, account, amount_paise').in('account', ['tds_paid', 'tds_claimed']).returns<{ firm_id: string; account: string; amount_paise: number | string }[]>(),
     loadNames(db),
     payAccounts(db, profile.role, working.firm.id),

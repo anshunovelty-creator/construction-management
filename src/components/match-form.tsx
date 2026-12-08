@@ -31,7 +31,8 @@ export function MatchForm({ lines, opening, date: given, since, today, balance, 
   const [cleared, setCleared] = useState<Record<string, string>>(() => Object.fromEntries(lines.filter((l) => l.clearedOn).map((l) => [l.id, l.clearedOn!])));
   const [message, setMessage] = useState<{ bad: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
-  const shown = lines.filter((l) => l.date <= date || cleared[l.id]);
+  // Newest first: the line just entered is the one being looked for on the statement.
+  const shown = lines.filter((l) => l.date <= date || cleared[l.id]).reverse();
   const expected = opening + lines.reduce((s, l) => s + (cleared[l.id] && cleared[l.id]! <= date ? l.amount : 0), 0);
   const bank = (over ? -1 : 1) * toPaise(text);
   const difference = bank - expected;
@@ -74,6 +75,8 @@ export function MatchForm({ lines, opening, date: given, since, today, balance, 
           <span className="stat-value">{!text.trim() ? '–' : difference === 0 ? t('match.agrees') : showPaise(Math.abs(difference))}</span>
           {text.trim() && difference !== 0 && <span className="stat-note">{t(difference > 0 ? 'match.bankMore' : 'match.bankLess')}</span>}</div>
       </div>
+      {message && <p role={message.bad ? 'alert' : 'status'} className={`banner${message.bad ? ' bad' : ''}`}>{message.text}</p>}
+      <button type="submit" className="btn big" disabled={pending || !text.trim()}>{pending ? '…' : t('match.save')}</button>
       <div className="card table-wrap flush">
         <table className="ledger">
           <thead><tr><th>{t('match.has')}</th><th>{t('ledger.date')}</th><th>{t('bankbook.fromTo')}</th><th className="num">{t('bankbook.in')}</th><th className="num">{t('bankbook.out')}</th><th>{t('match.clearedOn')}</th></tr></thead>
@@ -92,8 +95,6 @@ export function MatchForm({ lines, opening, date: given, since, today, balance, 
           </tbody>
         </table>
       </div>
-      {message && <p role={message.bad ? 'alert' : 'status'} className={`banner${message.bad ? ' bad' : ''}`}>{message.text}</p>}
-      <button type="submit" className="btn big" disabled={pending || !text.trim()}>{pending ? '…' : t('match.save')}</button>
     </form>
   );
 }

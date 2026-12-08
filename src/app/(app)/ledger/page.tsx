@@ -4,6 +4,7 @@ import { ListLink } from '@/components/list-link';
 import { SearchSelect } from '@/components/search-select';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { buildStatement } from '@/lib/ledger/statement';
+import { StatementBody } from '@/components/statement-body';
 import { base, clientLines, named, vendorLines, type ClientRow, type LedgerLine as Line, type SiteRow, type VendorRow } from '@/lib/ledger/party-lines';
 import { showPaise, roundOffSmall } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
@@ -273,19 +274,16 @@ async function Statement({ firm, id, side, other, site, subject, from, to, names
                   <th className="num">{t('ledger.balance')}</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr>
+              <StatementBody
+                opening={<tr>
                   <td className="nowrap">{from ? showDate(from) : ''}</td>
                   <td><strong>{t('ledger.openingBalance')}</strong></td>
                   <td />
                   <td className="num" />
                   <td className="num" />
                   <td className="num strong">{balanceCell(s.opening)}</td>
-                </tr>
-                {s.lines.length === 0 && (
-                  <tr><td colSpan={6} className="muted">{t('ledger.none')}</td></tr>
-                )}
-                {s.lines.map((r) => (
+                </tr>}
+                rows={s.lines.length === 0 ? [<tr key="none"><td colSpan={6} className="muted">{t('ledger.none')}</td></tr>] : s.lines.map((r) => (
                   <tr key={r.entry_id}>
                     <td className="nowrap">{showDate(r.date)}</td>
                     <td className="particulars">
@@ -306,16 +304,13 @@ async function Statement({ firm, id, side, other, site, subject, from, to, names
                     <td className="num">{balanceCell(r.balance)}</td>
                   </tr>
                 ))}
-              </tbody>
-              <tfoot>
-                <tr>
+                closing={<tr>
                   <td className="nowrap">{showDate(to || todayInIndia())}</td>
                   <td colSpan={2}><strong>{t('ledger.closingBalance')}</strong></td>
                   <td className="num">{showPaise(s.debit)}</td>
                   <td className="num">{showPaise(s.credit)}</td>
                   <td className="num strong">{balanceCell(s.closing)}</td>
-                </tr>
-              </tfoot>
+                </tr>} />
             </table>
           </div>
         </article>

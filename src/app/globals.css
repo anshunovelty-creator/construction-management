@@ -1782,3 +1782,13 @@ button[type='submit'][aria-busy='true']::before {
 .backup-btn { display: inline-flex; align-items: center; gap: 6px; }
 /* A phone has room for one download icon: Backup; a page's own Export is for a laptop. */
 @media (max-width: 640px) { .backup-btn > span { display: none; } .topbar .export-tables { display: none; } }
+
+/* StatementBody (statement-body.tsx): on screen the closing balance leads the rows, styled as the foot it is on paper;
+   the paper's own oldest-first body and foot are printed only. */
+tbody.newest-first > tr:first-child > td { background: var(--head); font-weight: 700; border-bottom: 2px solid var(--rule-strong); }
+table[data-fit='cards'] > tbody.newest-first > tr:first-child { background: var(--head); }
+@media screen { :is(tbody, tfoot).print-only { display: none !important; } }
+@media print {
+  tbody.print-only { display: table-row-group; }
+  tfoot.print-only { display: table-footer-group; }
+}

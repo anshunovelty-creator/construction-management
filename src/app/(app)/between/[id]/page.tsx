@@ -6,6 +6,7 @@ import { FirmPopup } from '@/components/firm-popup';
 import { ListLink } from '@/components/list-link';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { PrintButton } from '@/components/print-button';
+import { StatementBody } from '@/components/statement-body';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { getEntryForm } from '@/lib/masters/registry';
 import { showPaise } from '@/lib/money';
@@ -147,13 +148,12 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
               <th className="num">{t('bankbook.balance')}</th>
             </tr>
           </thead>
-          <tbody>
-            {moved.length === rows.length && (
+          <StatementBody
+            opening={moved.length === rows.length && (
               <tr><td className="nowrap">{showDate(from ?? rows[0]?.entry_date ?? today)}</td><td><strong>{t('ledger.openingBalance')}</strong></td><td /><td /><td />
                 <td className={`num strong${tone(start)}`}>{words(start)}</td></tr>
             )}
-            {rows.length === 0 && <tr><td colSpan={6} className="muted">{t(month ? 'between.noneInMonth' : 'between.noneYet')}</td></tr>}
-            {rows.map((r) => (
+            rows={rows.length === 0 ? [<tr key="none"><td colSpan={6} className="muted">{t(month ? 'between.noneInMonth' : 'between.noneYet')}</td></tr>] : rows.map((r) => (
               <tr key={r.entry_id}>
                 <td className="nowrap">{showDate(r.entry_date)}</td>
                 <td className="particulars">
@@ -168,16 +168,13 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
                 <td className={`num${tone(r.balance)}`}>{words(r.balance)}</td>
               </tr>
             ))}
-          </tbody>
-          <tfoot>
-            <tr>
+            closing={<tr>
               <td className="nowrap">{showDate(to < today ? to : today)}</td>
               <td colSpan={2}><strong>{t('ledger.closingBalance')}</strong></td>
               <td className="num">{showPaise(given)}</td>
               <td className="num">{showPaise(got)}</td>
               <td className={`num strong${tone(start + given - got)}`}>{words(start + given - got)}</td>
-            </tr>
-          </tfoot>
+            </tr>} />
         </table>
       </div>
       <p className="muted ledger-printed">{t('ledger.printedOn', { date: showDate(today) })}</p>

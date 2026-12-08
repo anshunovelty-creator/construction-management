@@ -7,6 +7,7 @@ import { ListLink } from '@/components/list-link';
 import { MoneyPopup } from '@/components/money-popup';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { PrintButton } from '@/components/print-button';
+import { StatementBody } from '@/components/statement-body';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
@@ -133,9 +134,9 @@ export default async function BankbookPage({ params, searchParams }: {
               <th className="num">{t('bankbook.balance')}</th>
             </tr>
           </thead>
-          <tbody>
-            {/* The month the account itself opens in starts with that entry instead. */}
-            {moved.length === rows.length && (
+          <StatementBody
+            /* The month the account itself opens in starts with that entry instead. */
+            opening={moved.length === rows.length && (
               <tr>
                 <td className="nowrap">{showDate(from)}</td>
                 <td><strong>{t('ledger.openingBalance')}</strong></td>
@@ -143,8 +144,7 @@ export default async function BankbookPage({ params, searchParams }: {
                 <td className={`num strong${start < 0 ? ' minus' : ''}`}>{showPaise(start)}</td>
               </tr>
             )}
-            {rows.length === 0 && <tr><td colSpan={8} className="muted">{t('bankbook.none')}</td></tr>}
-            {rows.map((r) => (
+            rows={rows.length === 0 ? [<tr key="none"><td colSpan={8} className="muted">{t('bankbook.none')}</td></tr>] : rows.map((r) => (
               <tr key={r.entry_id}>
                 <td className="nowrap">{showDate(r.entry_date)}</td>
                 <td><strong>{other(r)}</strong></td>
@@ -163,16 +163,13 @@ export default async function BankbookPage({ params, searchParams }: {
                 <td className={`num${r.balance < 0 ? ' minus' : ''}`}>{showPaise(r.balance)}</td>
               </tr>
             ))}
-          </tbody>
-          <tfoot>
-            <tr>
+            closing={<tr>
               <td className="nowrap">{showDate(to < today ? to : today)}</td>
               <td colSpan={bank ? 4 : 3}><strong>{t('ledger.closingBalance')}</strong></td>
               <td className="num">{showPaise(came)}</td>
               <td className="num">{showPaise(went)}</td>
               <td className={`num strong${closing < 0 ? ' minus' : ''}`}>{showPaise(closing)}</td>
-            </tr>
-          </tfoot>
+            </tr>} />
         </table>
       </div>
       {opening === null && profile.role === 'owner' && <p className="hint no-print">{t('bankbook.noOpening')}</p>}

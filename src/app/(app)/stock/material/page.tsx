@@ -2,6 +2,7 @@ import { ListLink as Link } from '@/components/list-link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { PrintButton } from '@/components/print-button';
+import { StatementBody } from '@/components/statement-body';
 import { requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
 import { passbook, QTY, usedNote, type Used } from '@/lib/stock';
@@ -65,14 +66,14 @@ export default async function MaterialPassbookPage({ searchParams }: {
               <th className="num">{t('stock.left')}</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
+          <StatementBody
+            opening={<tr>
               <td className="nowrap">{showDate(from)}</td>
               <td><strong>{t('stock.opening')}</strong></td>
               <td /><td />
               <td className={opening < 0 ? 'num minus' : 'num'}><strong>{qty(opening)}</strong></td>
-            </tr>
-            {lines.map((l) => (
+            </tr>}
+            rows={lines.map((l) => (
               <tr key={l.row.id}>
                 <td className="nowrap">
                   {isArrival(l.row) ? showDate(l.date) : (
@@ -91,15 +92,12 @@ export default async function MaterialPassbookPage({ searchParams }: {
                 <td className={l.balance < 0 ? 'num minus' : 'num'}>{qty(l.balance)}</td>
               </tr>
             ))}
-          </tbody>
-          <tfoot>
-            <tr>
+            closing={<tr>
               <td colSpan={2}>{t('stock.closing')}</td>
               <td className="num">{qty(lines.reduce((s, l) => s + l.in, 0))}</td>
               <td className="num">{qty(lines.reduce((s, l) => s + l.out, 0))}</td>
               <td className={closing < 0 ? 'num minus' : 'num'}><strong>{qty(closing)}</strong></td>
-            </tr>
-          </tfoot>
+            </tr>} />
         </table>
       </div>
       {lines.length === 0 && <p className="hint">{t('stock.noMoves')}</p>}

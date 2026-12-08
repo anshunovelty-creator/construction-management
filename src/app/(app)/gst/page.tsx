@@ -48,7 +48,7 @@ export default async function GstPage({ searchParams }: { searchParams: Promise<
   if (month) paidQuery = paidQuery.eq('month', month);
   // ponytail: 1000 bills at most are read at once; add totals in the database when a firm passes that with no month chosen.
   const [{ data }, { data: paidRows }, names, accounts] = await Promise.all([
-    query.order('entry_date').order('serial').returns<GstRow[]>(),
+    query.order('entry_date', { ascending: false }).order('serial', { ascending: false }).returns<GstRow[]>(),
     paidQuery.returns<{ firm_id: string; amount_paise: number | string }[]>(),
     loadNames(db),
     payAccounts(db, profile.role, working.firm.id),
