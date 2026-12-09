@@ -136,3 +136,33 @@ it('stops a staff salary on the day they left, part of a month by its days', asy
   };
   expect(salaryRow(left, '2026-11-01', '2026-12-31')).toMatchObject({ salary: 1_500_000, paid: 1_500_000, balance: 0 });
 });
+
+it('cuts a typed PF amount a month from its month on, by its share of the salary, never on no salary (owner decision 2026-12-09)', async () => {
+  const { pfMonthly, salaryLedger, salaryRow, salaryFigures } = await import('@/lib/wages');
+  // Old months keep the switch at 12%; ₹1,800 a month is typed from December.
+  const staff = {
+    kind: 'staff' as const, ratePaise: 2_000_000, from: '2026-10-01', to: '2027-01-31', months: [], pfRates: [], money: [],
+    pf: [{ from_month: '2026-12-01', cut: true, amount_paise: 180_000 }],
+  };
+  const [oct, nov, dec, jan] = salaryLedger(staff);
+  expect([oct!.pf, nov!.pf]).toEqual([240_000, 240_000]); // earlier months as they were
+  expect([dec!.pf, jan!.pf]).toEqual([180_000, 180_000]); // carries on
+  expect(pfMonthly(staff, '2026-11')).toBe(240_000);
+  expect(pfMonthly(staff, '2027-01')).toBe(180_000);
+  // From mid-month: the two parts add up to the month's amount once.
+  expect(salaryRow(staff, '2026-12-16', '2026-12-31').balance).toBe(salaryLedger(staff)[2]!.balance);
+  expect(salaryFigures(staff, '2026-12-01', '2026-12-15').pf + salaryFigures(staff, '2026-12-16', '2026-12-31').pf).toBe(180_000);
+  // No salary counted (this month left out, or after leaving): nothing cut.
+  expect(salaryFigures({ ...staff, salaryUntil: '2026-11-30' }, '2026-12-01', '2026-12-31').pf).toBe(0);
+  // Typed 0 stops PF; never more than the salary.
+  expect(salaryFigures({ ...staff, pf: [{ from_month: '2026-12-01', cut: false, amount_paise: 0 }] }, '2026-12-01', '2026-12-31').pf).toBe(0);
+  expect(salaryFigures({ ...staff, ratePaise: 100_000 }, '2026-12-01', '2026-12-31').pf).toBe(100_000);
+  // A Skill worker: the month's typed salary, so the whole amount; a month with no salary typed cuts nothing.
+  const worker = {
+    kind: 'worker' as const, ratePaise: 0, from: '2026-12-01', to: '2027-01-31', money: [], pfRates: [],
+    pf: [{ from_month: '2026-12-01', cut: true, amount_paise: 50_000 }],
+    months: [{ month: '2026-12-01', days: '26', ot_hours: '0', salary_paise: '1300000' }],
+  };
+  const [wDec, wJan] = salaryLedger(worker);
+  expect([wDec!.pf, wJan!.pf]).toEqual([50_000, 0]);
+});

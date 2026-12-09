@@ -1,6 +1,6 @@
 import { labourLedger, type LabourMoney, type LabourMonth, type LabourOpening, type LabourRate, type LedgerMonth } from '@/lib/labour';
 import type { Paise } from '@/lib/money';
-import { monthParts, pfRate, salaryFigures, salaryRow, type SalaryPerson } from '@/lib/wages';
+import { monthParts, pfRate, pfTyped, salaryFigures, salaryRow, type SalaryPerson } from '@/lib/wages';
 
 /**
  * One line of a worker's, staff member's or labour family's statement, for the shared PDF. `earned` adds to what we
@@ -84,7 +84,8 @@ export function salaryStatement(p: SalaryPerson & { money: Money[] }, from: stri
     // A worker's pay per day is what was typed for the month; their Setup rate is the daily report's price, never shown.
     const typed = p.kind === 'worker' ? p.months.find((m) => m.month >= a && m.month <= b) : undefined;
     if (f.salary) lines.push({ date: a, to: b, kind: 'salary', earned: f.salary, taken: 0, days: f.days, otHours: f.otHours, dayPay: Number(typed?.day_pay_paise ?? 0) || undefined });
-    if (f.pf) lines.push({ date: a, kind: 'pf', earned: 0, taken: f.pf, pfRate: pfRate(p.pfRates, a.slice(0, 7)) });
+    // A typed PF amount has no rate to show.
+    if (f.pf) lines.push({ date: a, kind: 'pf', earned: 0, taken: f.pf, pfRate: pfTyped(p.pf, a.slice(0, 7)) === null ? pfRate(p.pfRates, a.slice(0, 7)) : undefined });
   }
   lines.push(...p.money.filter((m) => m.money_date >= from && m.money_date <= to).map(moneyLine));
   return settle(row.before, [{ lines, close: row.balance, date: to }]);

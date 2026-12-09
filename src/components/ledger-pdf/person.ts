@@ -36,7 +36,7 @@ export function personPdf(s: PersonStatement, o: { t: T; firm: string | null; na
     rows: s.lines.map((l) => ({
       date: showDate(l.date),
       title: l.kind === 'salary' && l.to ? t('pdf.lines.salaryFor', { from: showDate(l.date), to: showDate(l.to) })
-        : l.kind === 'pf' ? t(o.salary ? 'salary.pfLess' : 'pdf.lines.pf', { rate: (l.pfRate ?? 0) / 100 })
+        : l.kind === 'pf' ? (l.pfRate === undefined ? t(o.salary ? 'salary.pfLessTyped' : 'salary.pf') : t(o.salary ? 'salary.pfLess' : 'pdf.lines.pf', { rate: l.pfRate / 100 }))
           : l.kind === 'payment' && o.salary ? t('salary.kindPaid')
             : t(`pdf.lines.${l.kind}`),
       detail: [

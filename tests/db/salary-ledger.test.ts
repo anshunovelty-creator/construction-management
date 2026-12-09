@@ -26,12 +26,22 @@ it('keeps advances, deductions and PF switches for workers and staff, kept by th
     // Money given is kept with the account it came from (app_pay); only a deduction is a line of its own.
     await addMoney(tx, worker, 'deduction', null, 'Mess');
     await tx.query(`insert into salary_pf (party_id, from_month, cut) values ($1, '2026-11-01', true)`, [worker]);
+    // The PF box: a rupee amount a month from a month on, typed again over the same month (owner decision 2026-12-09).
+    await tx.query(`insert into salary_pf (party_id, from_month, cut, amount_paise) values ($1, '2026-12-01', true, 180000)
+      on conflict (party_id, from_month) do update set cut = excluded.cut, amount_paise = excluded.amount_paise`, [worker]);
+    await tx.query(`insert into salary_pf (party_id, from_month, cut, amount_paise) values ($1, '2026-12-01', false, 0)
+      on conflict (party_id, from_month) do update set cut = excluded.cut, amount_paise = excluded.amount_paise`, [worker]);
+    expect((await tx.query(`select amount_paise from salary_pf where party_id = $1 and from_month = '2026-12-01'`, [worker])).rows)
+      .toEqual([{ amount_paise: 0 }]);
     await tx.exec('savepoint s');
     await expect(addMoney(tx, worker, 'deduction', null)).rejects.toThrow(); // a deduction says why
     await tx.exec('rollback to savepoint s');
     await expect(addMoney(tx, worker, 'advance', 'cash')).rejects.toThrow('row-level security');
     await tx.exec('rollback to savepoint s');
     await expect(addMoney(tx, vendor, 'deduction', null, 'x')).rejects.toThrow('not a worker or staff');
+    await tx.exec('rollback to savepoint s');
+    await expect(tx.query(`insert into salary_pf (party_id, from_month, cut, amount_paise) values ($1, '2027-01-01', true, -1)`, [worker]))
+      .rejects.toThrow('check');
   });
   await asUser(db, supervisor, async (tx) => {
     expect((await tx.query(`select * from salary_money`)).rows).toHaveLength(0);

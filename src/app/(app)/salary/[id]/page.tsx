@@ -12,7 +12,7 @@ import { salaryStatement } from '@/lib/ledger/person-statement';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
-import { pfCut, pfRate, salaryLedger, salaryPeriod, salaryRow } from '@/lib/wages';
+import { pfMonthly, pfRate, pfTyped, salaryLedger, salaryPeriod, salaryRow } from '@/lib/wages';
 import { rupeesInWords } from '@/lib/words';
 import { showDate, todayInIndia } from '../../entries/data';
 import { showMonth } from '../../labour/data';
@@ -22,7 +22,7 @@ import { payAccounts } from '../../pay/data';
 import { addSalaryMoney, removeSalaryMoney } from '../actions';
 import { loadSalaryPeople, TAB_PATH } from '../data';
 import { PeriodBar, periodQuery } from '../period';
-import { PfSwitch } from '../pf-switch';
+import { PfBox } from '../pf-box';
 import { SubmitButton } from '@/components/submit-button';
 import { canRemoveLine } from '@/lib/lines';
 
@@ -59,7 +59,8 @@ export default async function SalarySlipPage({
   const current = staff && asked.current === '1';
   const query = periodQuery(period, current);
   const pfMonth = period.from.slice(0, 7);
-  const cut = pfCut(person.kind, person.person.pf, pfMonth);
+  // The PF box: what each month cuts from the month shown on (an old month shows what the rate cut).
+  const pfBox = pfMonthly(person.person, pfMonth);
   // The period's statement for the shared PDF, closing on the slip's own figure.
   const firmName = working?.firm.name ?? null;
   const pdf = personPdf(salaryStatement({ ...person.person, money: person.money }, period.from, period.to), {
@@ -211,9 +212,8 @@ export default async function SalarySlipPage({
           <div><dt>{t('salary.salary')}</dt><dd>{showPaise(figures.salary)}</dd></div>
           <div>
             <dt className="pf-cell">
-              {t('salary.pfLess', { rate: pfRate(person.person.pfRates, pfMonth) / 100 })}
-              <PfSwitch ids={[id]} month={pfMonth} cut={cut}
-                labelOn={t('salary.pfOn', { name: person.name, month: pfMonth })} labelOff={t('salary.pfOff', { name: person.name, month: pfMonth })} />
+              {pfTyped(person.person.pf, pfMonth) === null ? t('salary.pfLess', { rate: pfRate(person.person.pfRates, pfMonth) / 100 }) : t('salary.pfLessTyped')}
+              <PfBox key={`${pfMonth}/${pfBox}`} id={id} month={pfMonth} paise={pfBox} label={t('salary.pfBox', { name: person.name, month: showMonth(pfMonth) })} />
             </dt>
             <dd>{showPaise(figures.pf)}</dd>
           </div>

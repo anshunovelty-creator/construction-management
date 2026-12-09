@@ -45,15 +45,17 @@ export async function removeSalaryMoney(partyId: string, lineId: string, back: s
 }
 
 /**
- * Cuts PF, or stops cutting it, for these people from a month ("2026-11") on, until switched again; earlier months
- * keep what they had. Saved in place (no redirect), so the page does not reload around the switch.
+ * The PF to cut from a person each month, in paise (0 for none), from a month ("2026-11") on until set again; earlier
+ * months keep what they had. Saved in place (no redirect), so the page does not reload around the box.
  */
-export async function switchPf(partyIds: string[], month: string, cut: boolean): Promise<void> {
+export async function setPf(partyId: string, month: string, amountPaise: number): Promise<boolean> {
   await requireProfile('owner', 'office');
-  if (!MONTH.test(month) || partyIds.length === 0 || !partyIds.every((id) => ID.test(id))) return;
-  const rows = partyIds.map((party_id) => ({ party_id, from_month: `${month}-01`, cut }));
-  await (await createClient()).from('salary_pf').upsert(rows, { onConflict: 'party_id,from_month' });
+  if (!MONTH.test(month) || !ID.test(partyId) || !Number.isSafeInteger(amountPaise) || amountPaise < 0) return false;
+  const { error } = await (await createClient()).from('salary_pf')
+    .upsert({ party_id: partyId, from_month: `${month}-01`, cut: amountPaise > 0, amount_paise: amountPaise }, { onConflict: 'party_id,from_month' });
+  if (error) return false;
   revalidatePath('/salary', 'layout');
+  return true;
 }
 
 /**

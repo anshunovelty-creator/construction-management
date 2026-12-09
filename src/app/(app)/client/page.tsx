@@ -33,6 +33,7 @@ interface ClientRow {
   retention_paise: number | string;
   deposit_paise: number | string;
   other_cut_paise: number | string;
+  gst_paise: number | string;
   receivable_paise: number | string;
   money_account_id: string | null;
 }
@@ -108,7 +109,7 @@ export default async function ClientPage({ searchParams }: { searchParams: Promi
       <ListLink href={`/entries/${r.entry_id}`} className="serial underline">{r.serial}</ListLink>
     </>
   );
-  const sum = (key: 'tds_paise' | 'retention_paise' | 'deposit_paise' | 'other_cut_paise') => bills.reduce((s, r) => s + Number(r[key]), 0);
+  const sum = (key: 'gst_paise' | 'tds_paise' | 'retention_paise' | 'deposit_paise' | 'other_cut_paise') => bills.reduce((s, r) => s + Number(r[key]), 0);
 
   return (
     <>
@@ -176,8 +177,8 @@ export default async function ClientPage({ searchParams }: { searchParams: Promi
                       <th>{t('party.billNo')}</th>
                       <th>{t('client.site')}</th>
                       <th className="num">{t('client.gross')}</th>
+                      <th className="num">{t('client.gst')}</th>
                       <th className="num">{t('client.tds')}</th>
-                      <th className="num">{t('client.retention')}</th>
                       <th className="num">{t('client.deposit')}</th>
                       <th className="num">{t('client.otherCuts')}</th>
                       <th className="num">{t('client.net')}</th>
@@ -191,11 +192,12 @@ export default async function ClientPage({ searchParams }: { searchParams: Promi
                         <td className="nowrap">{showDate(r.entry_date)}</td>
                         <td>{r.entry_type === 'opening' ? <strong>{t('client.opening')}</strong> : r.reference}</td>
                         <td>{names.sites.get(r.site_id)}</td>
-                        <MoneyCell paise={r.gross} />
+                        <MoneyCell paise={r.gross - Number(r.gst_paise)} />
+                        <MoneyCell paise={Number(r.gst_paise)} />
                         <MoneyCell paise={Number(r.tds_paise)} />
-                        <MoneyCell paise={Number(r.retention_paise)} />
                         <MoneyCell paise={Number(r.deposit_paise)} />
-                        <MoneyCell paise={Number(r.other_cut_paise)} />
+                        {/* Retention has no column of its own (owner decision 2026-12-09: GST shown instead); it counts as a cut. */}
+                        <MoneyCell paise={Number(r.retention_paise) + Number(r.other_cut_paise)} />
                         <MoneyCell paise={r.gross - r.cuts} strong />
                         <td className="nowrap">{entryLink(r)}</td>
                       </tr>
@@ -204,11 +206,11 @@ export default async function ClientPage({ searchParams }: { searchParams: Promi
                   <tfoot>
                     <tr>
                       <td /><td colSpan={3}>{t('client.total')}</td>
-                      <MoneyCell paise={f.opening + f.gross} />
+                      <MoneyCell paise={f.opening + f.gross - sum('gst_paise')} />
+                      <MoneyCell paise={sum('gst_paise')} />
                       <MoneyCell paise={sum('tds_paise')} />
-                      <MoneyCell paise={sum('retention_paise')} />
                       <MoneyCell paise={sum('deposit_paise')} />
-                      <MoneyCell paise={sum('other_cut_paise')} />
+                      <MoneyCell paise={sum('retention_paise') + sum('other_cut_paise')} />
                       <MoneyCell paise={f.total} strong />
                       <td />
                     </tr>

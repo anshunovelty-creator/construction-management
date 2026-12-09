@@ -6,7 +6,7 @@ import { OtherFirm } from '@/components/other-firm';
 import { getWorkingFirm, labourFirmElsewhere, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
-import { payPerDay, pfCut, pfRate, salaryPeriod, salaryRow, type PersonKind } from '@/lib/wages';
+import { payPerDay, pfCut, pfMonthly, pfRate, pfTyped, salaryPeriod, salaryRow, type PersonKind } from '@/lib/wages';
 import { showDate, todayInIndia } from '../entries/data';
 import { showMonth } from '../labour/data';
 import { BalanceCell, MoneyCell, Stat } from '../party/shared';
@@ -15,13 +15,13 @@ import { saveSalaryMonth } from './actions';
 import { loadSalaryPeople, onTab, shownTabs, TAB_LABEL, TAB_PATH, type SalaryTab } from './data';
 import { MonthCells, MonthForm } from './month-cells';
 import { PeriodBar, periodQuery } from './period';
-import { PfSwitch } from './pf-switch';
+import { PfBox } from './pf-box';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { BarFigure } from '@/app/(app)/party/shared';
 import { AddRecord } from '@/app/(app)/masters/add-record';
 
 /**
- * The Salary sheet for staff over a period, or for labour (whose days, OT and salary are typed here) over a month: what each earned, PF cut (switched per person, or for everyone),
+ * The Salary sheet for staff over a period, or for labour (whose days, OT and salary are typed here) over a month: what each earned, PF cut (a rupee amount a month typed per person),
  * advances and deductions taken off, what was left from before, what was paid and what is left. A name opens their
  * slip and ledger.
  */
@@ -54,7 +54,7 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
   const pfPaid = taxes ? (taxes.data ?? []).reduce((s, r) => s + Number(r.amount_paise), 0) : null;
   const rows = (await loadSalaryPeople(db, today, undefined, current))
     .filter((p) => onTab(p, tab))
-    .map((p) => ({ ...p, ...salaryRow(p.person, period.from, period.to), cut: pfCut(p.kind, p.person.pf, pfMonth) }))
+    .map((p) => ({ ...p, ...salaryRow(p.person, period.from, period.to), pfMonth: pfMonthly(p.person, pfMonth) }))
     // Everyone on the list, and anyone else with money left either way.
     .filter((r) => (r.is_active && (labour || r.rate_paise !== null))
       || r.salary !== 0 || r.money.some((m) => inPeriod(m.money_date))
@@ -63,7 +63,10 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
   // To pay and extra paid are kept apart in totals, never netted off against each other.
   const toPay = (key: 'before' | 'balance') => rows.reduce((s, r) => s + Math.max(r[key], 0), 0);
   const extra = rows.reduce((s, r) => s + Math.min(r.balance, 0), 0);
-  const allCut = rows.length > 0 && rows.every((r) => r.cut);
+  // The PF box: what each month cuts from them, from the month shown on (an old month shows what the rate cut).
+  const pfBox = (r: (typeof rows)[number]) => (
+    <PfBox key={`${pfMonth}/${r.pfMonth}`} id={r.id} month={pfMonth} paise={r.pfMonth} label={t('salary.pfBox', { name: r.name, month: showMonth(pfMonth) })} />
+  );
   const table = (
     <div className="card table-wrap flush">
       <table id="salary-sheet" className={`ledger salary-table salary-sheet${labour ? ' skill-sheet' : ''}`}>
@@ -74,13 +77,7 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
             {labour && <th className="num">{t('salary.days')}</th>}
             {labour && <th className="num">{t('salary.otHours')}</th>}
             <th className="num">{t('salary.salary')}</th>
-            <th className="num">
-              <span className="pf-cell">
-                {t('salary.pf')}
-                <PfSwitch ids={rows.map((r) => r.id)} month={pfMonth} cut={allCut}
-                  labelOn={t('salary.pfOnAll', { month: pfMonth })} labelOff={t('salary.pfOffAll', { month: pfMonth })} />
-              </span>
-            </th>
+            <th className="num">{t('salary.pf')}</th>
             <th className="num">{t('salary.advance')}</th>
             <th className="num">{t('salary.deduction')}</th>
             <th className="num">{t('salary.net')}</th>
@@ -99,16 +96,13 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
               {labour ? (
                 <MonthCells key={`${period.month}/${r.days}/${r.otHours}/${r.salary}/${payPerDay(r.person.months, pfMonth)}`} id={r.id} name={r.name}
                   pay={payPerDay(r.person.months, pfMonth)} days={r.days} ot={r.otHours} salary={r.salary}
-                  pfBp={r.cut ? pfRate(r.person.pfRates, pfMonth) : 0} advance={r.advance} deduction={r.deduction} before={r.before} paid={r.paid}
-                  pfSwitch={<PfSwitch ids={[r.id]} month={pfMonth} cut={r.cut}
-                    labelOn={t('salary.pfOn', { name: r.name, month: pfMonth })} labelOff={t('salary.pfOff', { name: r.name, month: pfMonth })} />} />
+                  pfTyped={pfTyped(r.person.pf, pfMonth)} pfBp={pfCut(r.kind, r.person.pf, pfMonth) ? pfRate(r.person.pfRates, pfMonth) : 0} boxPaise={r.pfMonth}
+                  advance={r.advance} deduction={r.deduction} before={r.before} paid={r.paid}
+                  pfBox={pfBox(r)} />
               ) : <><MoneyCell paise={r.salary} />
-              <td className="num">
-                <span className="pf-cell">
-                  {r.pf ? showPaise(r.pf) : <span className="muted">–</span>}
-                  <PfSwitch ids={[r.id]} month={pfMonth} cut={r.cut}
-                    labelOn={t('salary.pfOn', { name: r.name, month: pfMonth })} labelOff={t('salary.pfOff', { name: r.name, month: pfMonth })} />
-                </span>
+              <td className="num typed">
+                {pfBox(r)}
+                {r.salary > 0 && r.pf !== r.pfMonth && <small className="muted">{t('salary.pfHere', { amount: showPaise(r.pf) })}</small>}
               </td>
               <MoneyCell paise={r.advance} />
               <MoneyCell paise={r.deduction} />

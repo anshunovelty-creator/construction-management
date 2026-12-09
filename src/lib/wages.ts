@@ -99,15 +99,44 @@ export function pfRate(rates: PfRate[], month: string): number {
 /** Money given to a worker or staff member (paid, or an advance), or taken off (a deduction), with its date. */
 export interface SalaryMoney { money_date: string; kind: 'advance' | 'payment' | 'deduction' | 'returned'; amount_paise: number | string }
 
-/** PF switched on or off from a month ("2026-11-01") on, until switched again. */
-export interface PfSwitch { from_month: string; cut: boolean }
+/**
+ * PF from a month ("2026-11-01") on, until set again: a rupee amount a month typed in the PF box (owner decision
+ * 2026-12-09), or, in rows from before it (no amount), the old switch: cut at the PF rate or not.
+ */
+export interface PfSwitch { from_month: string; cut: boolean; amount_paise?: number | string | null }
 
-/** Whether PF is cut in a month ("2026-11"): the latest switch at or before it; with none, staff yes and workers no. */
+const pfSetting = (switches: PfSwitch[], month: string): PfSwitch | undefined =>
+  [...switches].sort((a, b) => a.from_month.localeCompare(b.from_month)).filter((s) => s.from_month.slice(0, 7) <= month).at(-1);
+
+/** Whether PF is cut at the rate in a month ("2026-11") under the old switch: the latest at or before it; with none, staff yes and workers no. */
 export function pfCut(kind: PersonKind, switches: PfSwitch[], month: string): boolean {
-  const last = [...switches].sort((a, b) => a.from_month.localeCompare(b.from_month))
-    .filter((s) => s.from_month.slice(0, 7) <= month).at(-1);
+  const last = pfSetting(switches, month);
   return last ? last.cut : kind === 'staff';
 }
+
+/** The PF amount a month typed in the PF box and in force in a month ("2026-11"), or null when that month still goes by the rate. */
+export function pfTyped(switches: PfSwitch[], month: string): number | null {
+  const amount = pfSetting(switches, month)?.amount_paise;
+  return amount === null || amount === undefined ? null : Number(amount);
+}
+
+/** A typed PF amount for `salary` earned out of a month's `full` salary: its share, never more than the salary, nothing on none. */
+export const pfShare = (amount: number, salary: number, full: number): number =>
+  (salary > 0 && full > 0 ? Math.min(salary, Math.round((amount * salary) / full)) : 0);
+
+/** A whole month's salary ("2026-11"): staff's fixed salary, a worker's as typed for it. */
+const fullMonthSalary = (p: SalaryPerson, month: string): number => (p.kind === 'staff' ? p.ratePaise
+  : p.months.filter((m) => m.month.slice(0, 7) === month).reduce((t, m) => t + Number(m.salary_paise), 0));
+
+/** PF on `salary` earned in part of a month ("2026-11"): a typed amount by its share of the month's salary, else at the rate when switched on. */
+export function pfFor(p: SalaryPerson, month: string, salary: number): number {
+  const typed = pfTyped(p.pf, month);
+  if (typed !== null) return pfShare(typed, salary, fullMonthSalary(p, month));
+  return pfCut(p.kind, p.pf, month) ? Math.round((salary * pfRate(p.pfRates, month)) / 10_000) : 0;
+}
+
+/** What the PF box shows for a month ("2026-11"): the amount typed, else what the rate cuts from a whole month's salary. */
+export const pfMonthly = (p: SalaryPerson, month: string): number => pfTyped(p.pf, month) ?? pfFor(p, month, fullMonthSalary(p, month));
 
 /** A worker's month as typed on Salary → Skill (nothing here comes from the daily report). It counts on the 1st of its month. */
 export interface TypedMonth { month: string; days: number | string; ot_hours: number | string; day_pay_paise?: number | string; salary_paise: number | string }
@@ -166,7 +195,7 @@ export function salaryFigures(p: SalaryPerson, from: string, to: string): Salary
     f.days += typed.reduce((t, m) => t + Number(m.days), 0);
     f.otHours += typed.reduce((t, m) => t + Number(m.ot_hours), 0);
     f.salary += salary;
-    if (pfCut(p.kind, p.pf, a.slice(0, 7))) f.pf += Math.round((salary * pfRate(p.pfRates, a.slice(0, 7))) / 10_000);
+    f.pf += pfFor(p, a.slice(0, 7), salary);
   }
   for (const m of p.money) {
     if (m.money_date < from || m.money_date > to) continue;

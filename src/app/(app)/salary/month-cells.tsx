@@ -6,6 +6,7 @@ import { asRupees, toPaise } from '@/components/form';
 import { useUnsaved } from '@/components/unsaved';
 import { salaryFor } from '@/lib/labour';
 import { roundOffSmall, showPaise } from '@/lib/money';
+import { pfShare } from '@/lib/wages';
 import { BalanceCell, MoneyCell } from '../party/shared';
 import type { MonthState } from './actions';
 
@@ -32,13 +33,17 @@ export function MonthForm({ action, children }: { action: (state: MonthState, da
  * report's price, not what they are paid, so it is not used. The salary fills in from the pay per day (OT at a day ÷ 8)
  * and can be typed over. What is taken off and left is worked out once saved.
  */
-export function MonthCells({ id, name, pay, days, ot, salary, pfBp, advance, deduction, before, paid, pfSwitch }: {
+export function MonthCells({ id, name, pay, days, ot, salary, pfTyped, pfBp, boxPaise, advance, deduction, before, paid, pfBox }: {
   id: string; name: string; pay: number; days: number; ot: number; salary: number;
-  /** The PF rate this month in basis points, 0 when PF is not cut for them. */
+  /** The PF typed for this month (a rupee amount a month), or null when the month still goes by the rate. */
+  pfTyped: number | null;
+  /** The PF rate this month in basis points under the old switch, 0 when PF is not cut for them. */
   pfBp: number;
+  /** What the PF box shows: a month's PF. */
+  boxPaise: number;
   advance: number; deduction: number; before: number; paid: number;
-  /** The PF on/off switch for this person, drawn by the page. */
-  pfSwitch: React.ReactNode;
+  /** The PF box for this person, drawn by the page. */
+  pfBox: React.ReactNode;
 }) {
   const t = useTranslations('salary');
   const tAll = useTranslations();
@@ -53,7 +58,7 @@ export function MonthCells({ id, name, pay, days, ot, salary, pfBp, advance, ded
     setTyped(fill ? { ...next, salary: worksOut(next) ? asRupees(worksOut(next)) : '' } : next);
   };
   const salaryNow = toPaise(typed.salary);
-  const pf = Math.round((salaryNow * pfBp) / 10_000);
+  const pf = pfTyped !== null ? pfShare(pfTyped, salaryNow, salaryNow) : Math.round((salaryNow * pfBp) / 10_000);
   const net = salaryNow - pf - advance - deduction;
   const changed = Number(typed.days) !== days || Number(typed.ot) !== ot || toPaise(typed.salary) !== salary || toPaise(typed.pay) !== pay;
   const number = (field: 'days' | 'ot', label: string, max: number) => (
@@ -78,11 +83,9 @@ export function MonthCells({ id, name, pay, days, ot, salary, pfBp, advance, ded
         {changed && <input type="hidden" name="changed" value={id} />}
       </td>
       {/* Worked out as the salary is typed, the same way the server does once it is saved (salaryFigures, salaryRow). */}
-      <td className="num">
-        <span className="pf-cell">
-          {pf ? showPaise(pf) : <span className="muted">–</span>}
-          {pfSwitch}
-        </span>
+      <td className="num typed">
+        {pfBox}
+        {salaryNow > 0 && pf !== boxPaise && <small className="muted">{t('pfHere', { amount: showPaise(pf) })}</small>}
       </td>
       <MoneyCell paise={advance} />
       <MoneyCell paise={deduction} />
