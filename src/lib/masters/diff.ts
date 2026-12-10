@@ -11,6 +11,7 @@ export function changedFields(
 ): FieldChange[] {
   const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
   keys.delete('created_at');
+  keys.delete('changed_by'); // who saved it, for live updates; History names the person in its own column
   return [...keys]
     .filter((key) => JSON.stringify(before?.[key] ?? null) !== JSON.stringify(after?.[key] ?? null))
     .sort()

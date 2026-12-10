@@ -22,7 +22,7 @@ export default async function UnpaidPage({ searchParams }: { searchParams: Promi
   const { firm } = working;
   const db = await createClient();
   const today = todayInIndia();
-  const [accounts, labour, rows] = await Promise.all([payAccounts(db, profile.role, firm.id), labourFirm(db), loadUnpaid(db)]);
+  const [accounts, labour, rows] = await Promise.all([payAccounts(db, profile.role, firm.id), labourFirm(), loadUnpaid(db)]);
   // A machine is serviced by the firm that owns it.
   const mine = rows.filter((r) => r.kind === 'cost' || labour?.id === firm.id);
   const open = mine.filter((r) => !r.onBill);

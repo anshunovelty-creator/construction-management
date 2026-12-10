@@ -47,12 +47,13 @@ export async function SalarySheet({ tab, searchParams }: { tab: SalaryTab; searc
   const working = await getWorkingFirm();
   // Operators are paid from the money of the firm that runs the machines.
   if (tab === 'operator' && !working?.firm.runs_labour) return <OtherFirm firm={(await labourFirmElsewhere()) ?? ''} />;
-  const [accounts, taxes] = await Promise.all([
+  const [accounts, taxes, people] = await Promise.all([
     working ? payAccounts(db, profile.role, working.firm.id) : [],
     period.month ? db.from('tax_rows').select('amount_paise').eq('account', 'pf_paid').eq('month', period.month) : null,
+    loadSalaryPeople(db, today, undefined, current),
   ]);
   const pfPaid = taxes ? (taxes.data ?? []).reduce((s, r) => s + Number(r.amount_paise), 0) : null;
-  const rows = (await loadSalaryPeople(db, today, undefined, current))
+  const rows = people
     .filter((p) => onTab(p, tab))
     .map((p) => ({ ...p, ...salaryRow(p.person, period.from, period.to), pfMonth: pfMonthly(p.person, pfMonth) }))
     // Everyone on the list, and anyone else with money left either way.

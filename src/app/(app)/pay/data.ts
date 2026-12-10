@@ -11,10 +11,8 @@ export async function payAccounts(db: Db, role: AppRole, firmId: string | null |
   return (await loadAccounts(db)).filter((a) => a.is_active && a.firm_id === firmId);
 }
 
-/** The firm that runs Labour payment, as owner and office see it. */
-export async function labourFirm(db: Db): Promise<{ id: string; name: string } | null> {
-  return (await db.from('firms').select('id, name').eq('runs_labour', true).maybeSingle()).data;
-}
+/** The firm that runs Labour payment, as owner and office see it (kept with whoami, 2026-12-10). */
+export { labourFirm } from '@/lib/auth';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

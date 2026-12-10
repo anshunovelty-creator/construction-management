@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { Suspense } from 'react';
 import { AddPopup } from '@/components/add-popup';
 import type { IconName } from '@/components/icons';
 import { requireProfile } from '@/lib/auth';
@@ -24,11 +25,19 @@ const SKIP: Partial<Record<AddKind, string[]>> = {
   skill: ['pay_from', 'left_on', 'rate_paise', 'site_id'],
 };
 
+type AddProps = { kind: AddKind; firmId?: string; defaults?: Record<string, string>; icon?: IconName };
+
 /**
  * "+ Add" on its own page (owner decision 2026-12-07): the Setup form for one kind, its type fixed, a bank in the firm
- * being worked in, with an opening balance. Shown only to whoever Setup lets add it.
+ * being worked in, with an opening balance. Shown only to whoever Setup lets add it. The page does not wait for it
+ * (2026-12-10): its pick lists start loading only once the page's own data is in, which held every such page back one
+ * more trip to Supabase; the button shows a moment after the page.
  */
-export async function AddRecord({ kind, firmId, defaults = {}, icon }: { kind: AddKind; firmId?: string; defaults?: Record<string, string>; icon?: IconName }) {
+export function AddRecord(props: AddProps) {
+  return <Suspense fallback={null}><AddButton {...props} /></Suspense>;
+}
+
+async function AddButton({ kind, firmId, defaults = {}, icon }: AddProps) {
   const profile = await requireProfile();
   const slug = SLUG[kind];
   const def = getMaster(slug, profile.role);

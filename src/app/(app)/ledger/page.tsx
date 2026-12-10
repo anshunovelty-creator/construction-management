@@ -146,12 +146,14 @@ async function Statement({ firm, id, side, other, site, subject, from, to, names
   to: string;
   names: ReturnType<typeof loadNames>;
 }) {
-  const [db, names, t] = await Promise.all([createClient(), loading, getTranslations()]);
+  const [db, t] = await Promise.all([createClient(), getTranslations()]);
+  // Each statement loads alongside the names it shows (2026-12-10; it waited for them before).
+  const withNames = <T,>(query: PromiseLike<T>) => Promise.all([query, loading]);
   let rows: Line[] = [];
   if (other) {
     // The account between the two firms: above zero they owe us (debit), below zero we owe them (credit).
-    const { data, error } = await db.from('firm_rows').select('*').eq('firm_id', firm.id).eq('counter_firm_id', id)
-      .order('position').returns<FirmRow[]>();
+    const [{ data, error }, names] = await withNames(db.from('firm_rows').select('*').eq('firm_id', firm.id).eq('counter_firm_id', id)
+      .order('position').returns<FirmRow[]>());
     if (error) loadFailed(error);
     rows = (data ?? []).map((r) => {
       const amount = Number(r.amount_paise);
@@ -163,19 +165,19 @@ async function Statement({ firm, id, side, other, site, subject, from, to, names
       };
     });
   } else if (side === 'vendor') {
-    const { data, error } = await db.from('party_rows').select('*').eq('firm_id', firm.id).eq('party_id', id)
-      .order('entry_date').order('serial').returns<VendorRow[]>();
+    const [{ data, error }, names] = await withNames(db.from('party_rows').select('*').eq('firm_id', firm.id).eq('party_id', id)
+      .order('entry_date').order('serial').returns<VendorRow[]>());
     if (error) loadFailed(error);
     rows = vendorLines(data ?? [], names);
   } else if (side === 'client') {
-    const { data, error } = await db.from('client_rows').select('*').eq('firm_id', firm.id).eq('party_id', id)
-      .order('entry_date').order('serial').returns<ClientRow[]>();
+    const [{ data, error }, names] = await withNames(db.from('client_rows').select('*').eq('firm_id', firm.id).eq('party_id', id)
+      .order('entry_date').order('serial').returns<ClientRow[]>());
     if (error) loadFailed(error);
     rows = clientLines(data ?? [], names, t);
   } else if (site) {
     // Costs paid from owner or supervisor cash belong to no firm; they are this site's too, marked "common".
-    const { data, error } = await db.from('site_rows').select('*').eq('site_id', id).or(`firm_id.eq.${firm.id},firm_id.is.null`)
-      .order('entry_date').order('serial').returns<SiteRow[]>();
+    const [{ data, error }, names] = await withNames(db.from('site_rows').select('*').eq('site_id', id).or(`firm_id.eq.${firm.id},firm_id.is.null`)
+      .order('entry_date').order('serial').returns<SiteRow[]>());
     if (error) loadFailed(error);
     rows = (data ?? []).map((r) => ({
       ...base(r),

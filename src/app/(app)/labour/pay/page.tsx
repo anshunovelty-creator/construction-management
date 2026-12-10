@@ -14,7 +14,7 @@ export default async function PayLabourPage() {
   const profile = await requireProfile('owner', 'office');
   const t = await getTranslations();
   const db = await createClient();
-  const firm = await labourFirm(db);
+  const firm = await labourFirm();
   const [families, accounts] = await Promise.all([loadFamilies(db), payAccounts(db, profile.role, firm?.id)]);
   const rows = families.filter((f) => f.head.is_active || f.balance !== 0)
     .map((f) => ({ id: f.head.id, name: f.head.name, note: f.members.length > 1 ? t('labour.familyOfCount', { count: f.members.length }) : f.head.skill, left: f.balance }));

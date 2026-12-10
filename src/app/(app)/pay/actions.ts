@@ -37,7 +37,7 @@ export async function payPeople(source: 'salary' | 'labour', input: PayInput): P
   const account = await payAccount(db, input.accountId);
   if (!account) return { error: 'account' };
   // Each firm pays from its own: salaries from the working firm, workers from the firm that runs Labour payment.
-  const firm = source === 'labour' ? await labourFirm(db) : (await getWorkingFirm())?.firm;
+  const firm = source === 'labour' ? await labourFirm() : (await getWorkingFirm())?.firm;
   if (!firm || firm.id !== account.firmId) return { error: 'account' };
   if (!input.anyway) {
     const [table, column] = source === 'salary' ? ['salary_money', 'party_id'] as const : ['labour_money', 'worker_id'] as const;

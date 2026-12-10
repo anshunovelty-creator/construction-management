@@ -32,7 +32,7 @@ export async function PayListPage({ side, account: asked }: { side: 'party' | 'c
   // Our other firms this person also works in are known already, so their lines load alongside the rest, not after.
   const [everything, lists, dues, firms, labour, mine, unpaid, lenders, firmLines, links] = await Promise.all([
     loadAccounts(db), loadPayList(db, firm.id), loadDues(db), loadFirms(db),
-    labourFirm(db), pay ? loadOtherDues(db, firm.id, today) : null, pay ? loadUnpaid(db) : [], loadLenders(db, firm.id),
+    labourFirm(), pay ? loadOtherDues(db, firm.id, today) : null, pay ? loadUnpaid(db) : [], loadLenders(db, firm.id),
     loadFirmLines(db, firm.id, working.firms.filter((f) => f.id !== firm.id), side), loadLinks(db),
   ]);
   const accounts = everything.filter((a) => a.firm_id === firm.id && a.is_active)

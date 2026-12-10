@@ -39,7 +39,9 @@ export function LiveRefresh() {
     const channel = db.channel('live');
     for (const table of TABLES) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, (change) => {
-        const by = (change.new as { created_by?: string } | null)?.created_by;
+        // Who saved it: changed_by (sheets and Setup lists, 2026-12-10), actor (cancels, closed months), else who made it.
+        const row = change.new as { changed_by?: string; actor?: string; created_by?: string } | null;
+        const by = row?.changed_by ?? row?.actor ?? row?.created_by;
         if (!by || by !== me) refresh();
       });
     }

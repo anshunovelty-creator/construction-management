@@ -44,7 +44,9 @@ export default async function SalarySlipPage({
   const asked = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const db = await createClient();
-  const [person] = await loadSalaryPeople(db, today, id, asked.current === '1');
+  // The banks it can be paid from load alongside the person, not after.
+  const accountsLoad = getWorkingFirm().then((working) => (working ? payAccounts(db, profile.role, working.firm.id) : []));
+  const [[person], accounts, working] = await Promise.all([loadSalaryPeople(db, today, id, asked.current === '1'), accountsLoad, getWorkingFirm()]);
   if (!person) notFound();
   // Staff: a fixed salary for the period. A worker's is typed by the month.
   const staff = person.kind === 'staff';
@@ -54,8 +56,6 @@ export default async function SalarySlipPage({
   const ledger = salaryLedger(person.person);
   // What is left up to this month, offered beside the amount.
   const ledgerLeft = ledger.filter((m) => m.month <= today.slice(0, 7)).at(-1)?.balance ?? 0;
-  const working = await getWorkingFirm();
-  const accounts = working ? await payAccounts(db, profile.role, working.firm.id) : [];
   const current = staff && asked.current === '1';
   const query = periodQuery(period, current);
   const pfMonth = period.from.slice(0, 7);

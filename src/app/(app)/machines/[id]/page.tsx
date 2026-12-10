@@ -29,7 +29,7 @@ export default async function MachinePage({ params, searchParams }: { params: Pr
   // The machine and the banks its services can be paid from load together, not one after the other.
   const [[machine], accounts] = await Promise.all([
     loadMachines(db, id),
-    labourFirm(db).then((firm) => (firm ? payAccounts(db, profile.role, firm.id) : [])),
+    labourFirm().then((firm) => (firm ? payAccounts(db, profile.role, firm.id) : [])),
   ]);
   if (!machine) notFound();
   const services = machine.services.filter(isService);

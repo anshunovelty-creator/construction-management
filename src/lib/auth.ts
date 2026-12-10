@@ -76,7 +76,12 @@ export const getWorkingFirm = cache(async (): Promise<WorkingFirm | null> => {
 export async function labourFirmElsewhere(): Promise<string | null> {
   const working = await getWorkingFirm();
   if (!working || working.firm.runs_labour) return null;
-  return (await allFirms()).find((f) => f.runs_labour)?.name ?? '';
+  return (await labourFirm())?.name ?? '';
+}
+
+/** The firm ticked as running Labour payment (Setup → Firms), from the cached whoami: no trip to Supabase. */
+export async function labourFirm(): Promise<Firm | null> {
+  return (await allFirms()).find((f) => f.runs_labour) ?? null;
 }
 
 /**

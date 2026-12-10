@@ -1,5 +1,6 @@
 import { ListLink as Link } from '@/components/list-link';
 import { getTranslations } from 'next-intl/server';
+import { Suspense } from 'react';
 import { ListLink } from '@/components/list-link';
 import { sameName } from '@/lib/delete';
 import type { createClient } from '@/lib/supabase/server';
@@ -11,7 +12,14 @@ import { linked, loadDues, loadFirms, loadLinks, mayBill } from './data';
  * Firms) or that we owe; under Clients one we bill or that owes us, so the rows match what the pages add to Remaining to
  * pay / to receive (`firmsDue`). A firm opens its page, laid out like a party's or a client's.
  */
-export async function OurFirms({ db, firm, side }: { db: Awaited<ReturnType<typeof createClient>>; firm: { id: string; name: string }; side: 'party' | 'client' }) {
+type OurFirmsProps = { db: Awaited<ReturnType<typeof createClient>>; firm: { id: string; name: string }; side: 'party' | 'client' };
+
+/** The page does not wait for this list (2026-12-10): it starts loading after the page's own data, one more trip. */
+export function OurFirms(props: OurFirmsProps) {
+  return <Suspense fallback={null}><OurFirmsList {...props} /></Suspense>;
+}
+
+async function OurFirmsList({ db, firm, side }: OurFirmsProps) {
   const [t, firms, dues, links, { data: kept }] = await Promise.all([
     getTranslations(), loadFirms(db), loadDues(db), loadLinks(db),
     db.from('parties').select('id, name').in('kind', ['vendor', 'client']).eq('is_active', true),

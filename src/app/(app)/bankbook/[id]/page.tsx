@@ -27,19 +27,16 @@ export default async function BankbookPage({ params, searchParams }: {
 }) {
   const profile = await requireProfile('owner', 'office');
   const [{ id }, asked, working, t] = await Promise.all([params, searchParams, getWorkingFirm(), getTranslations()]);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const db = await createClient();
-  const accounts = await loadAccounts(db);
-  const account = accounts.find((a) => a.id === id);
-  if (!account) notFound();
-
   const today = todayInIndia();
   const thisMonth = today.slice(0, 7);
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(asked.month ?? '') ? asked.month! : thisMonth;
   const { from, to } = salaryPeriod({ month }, today);
-  // The pop-ups are for the firm being worked in, so nobody types into another firm's account.
-  const here = account.firm_id !== null && account.firm_id === working?.firm.id && account.is_active;
   const bankbook = () => db.from('money_rows').select('*').eq('money_account_id', id);
-  const [{ data, error }, { data: before }, { data: newest }, { data: opening }, names, { data: matched }] = await Promise.all([
+  // The account and its month load together (2026-12-10; the month waited for the account list before).
+  const [accounts, { data, error }, { data: before }, { data: newest }, { data: opening }, names, { data: matched }] = await Promise.all([
+    loadAccounts(db),
     bankbook().gte('entry_date', from).lte('entry_date', to).order('position').returns<MoneyRow[]>(),
     bankbook().lt('entry_date', from).order('position', { ascending: false }).limit(1).maybeSingle<MoneyRow>(),
     bankbook().order('position', { ascending: false }).limit(1).maybeSingle<MoneyRow>(),
@@ -47,7 +44,11 @@ export default async function BankbookPage({ params, searchParams }: {
     loadNames(db),
     db.from('bank_match').select('*').eq('money_account_id', id).order('statement_date', { ascending: false }).limit(1).maybeSingle<BankMatch>(),
   ]);
+  const account = accounts.find((a) => a.id === id);
+  if (!account) notFound();
   if (error) loadFailed(error);
+  // The pop-ups are for the firm being worked in, so nobody types into another firm's account.
+  const here = account.firm_id !== null && account.firm_id === working?.firm.id && account.is_active;
   const rows = (data ?? []).map((r) => ({ ...r, amount: Number(r.amount_paise), balance: Number(r.balance_paise) }));
   // An account's own opening balance is what it started with, not money that came in this month.
   const moved = rows.filter((r) => r.entry_type !== 'opening');

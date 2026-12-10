@@ -54,8 +54,7 @@ export default async function DayBookPage({ searchParams }: { searchParams: Prom
 
   // Only cancelled entries and the entries that cancel them carry a tag; a short list, unlike every entry's status.
   // ponytail: past 1,000 cancellations this list is cut off; join the status into the list query then.
-  const { data: statuses } = await db.from('entry_status').select('entry_id, status').in('status', ['cancelled', 'reversal']);
-  const statusOf = new Map((statuses ?? []).map((s) => [s.entry_id as string, s.status as string]));
+  const statusLoad = db.from('entry_status').select('entry_id, status').in('status', ['cancelled', 'reversal']);
 
   // `lines` sizes the entry and shows whether it names a firm; `match` (an inner join on the same lines) keeps only
   // entries touching the firm/site. Common entries all have the CM serial (no entry firm); `lines` tells which of those
@@ -78,7 +77,8 @@ export default async function DayBookPage({ searchParams }: { searchParams: Prom
   let balances = db.from('balances').select('*').eq('site_id', site ?? '');
   if (firm) balances = balances.eq('firm_id', firm);
 
-  const [{ data: own }, { data: cm }, { data: summary }, names, t] = await Promise.all([
+  const [{ data: statuses }, { data: own }, { data: cm }, { data: summary }, names, t] = await Promise.all([
+    statusLoad,
     firm ? list('firm') : list(),
     firm ? list('common') : Promise.resolve({ data: [] as Row[] }),
     // Supervisors see their entries but not profits, as on the home page.
@@ -86,6 +86,7 @@ export default async function DayBookPage({ searchParams }: { searchParams: Prom
     loadNames(db),
     getTranslations(),
   ]);
+  const statusOf = new Map((statuses ?? []).map((s) => [s.entry_id as string, s.status as string]));
   const common = (cm ?? []).filter((r) => isCommonEntry(r.lines));
   const commonIds = new Set(common.map((r) => r.id));
   const all = [...(own ?? []), ...common]

@@ -36,7 +36,7 @@ export default async function FamilyPage({ params, searchParams }: {
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const db = await createClient();
   // The family, the firm that runs Labour payment (named on the shared PDF) and the banks it can be paid from load together.
-  const firmLoad = labourFirm(db);
+  const firmLoad = labourFirm();
   const [[family], accounts, firm] = await Promise.all([
     loadFamilies(db, id),
     profile.role === 'labour' ? [] : firmLoad.then((firm) => payAccounts(db, profile.role, firm?.id)),
