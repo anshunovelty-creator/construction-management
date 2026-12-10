@@ -400,7 +400,7 @@ export async function buildBook(db: Db, t: T, names: Names): Promise<ArrayBuffer
 
     // A party's or client's statement, as on the Ledger page.
     const statement = (sheet: string, name: string, side: 'vendor' | 'client', lines: LedgerLine[]) => {
-      const s = buildStatement(lines);
+      const s = buildStatement(lines, '', '', { firstIsOpening: true });
       const ls = book.addWorksheet(sheet);
       back(ls, firm);
       title(ls, firm.name, `Statement of ${name} · all entries up to ${showDate(today)}`);
@@ -412,8 +412,17 @@ export async function buildBook(db: Db, t: T, names: Names): Promise<ArrayBuffer
       ls.addRow([]);
       const top = head(ls, ['Date', 'Particulars', 'Bill / entry no.', t(`ledger.debit.${side}`), t(`ledger.credit.${side}`), 'Balance', 'Balance is']);
       ls.views = [{ state: 'frozen', ySplit: top }];
-      for (const r of s.lines) {
+      // The first entry is the opening balance (owner decision 2026-12-10), as on the Ledger page.
+      const openingRows = s.openingDate ? [{ date: s.openingDate, opening: true as const, balance: s.opening }] : [];
+      for (const r of [...openingRows, ...s.lines]) {
         const bal = roundOffSmall(r.balance);
+        if ('opening' in r) {
+          const row = ls.addRow([dateCell(r.date), t('ledger.openingBalance'), '', null, null, rupees(bal),
+            bal === 0 ? 'Nothing left' : t(`ledger.balanceWord.${side}.${bal > 0 ? 'dr' : 'cr'}`)]);
+          row.font = { bold: true };
+          money(ls, row.number, [6], bal === 0 ? undefined : bal > 0 ? GREEN : RED);
+          continue;
+        }
         const row = ls.addRow([
           dateCell(r.date),
           [t(`entryTypes.${r.entry_type}.title`), ...r.detail, r.narration].filter(Boolean).join(' · '),

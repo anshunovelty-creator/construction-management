@@ -188,7 +188,9 @@ async function Statement({ firm, id, side, other, site, subject, from, to, names
     }));
   }
 
-  const s = buildStatement(rows, from, to);
+  // A party's, client's or other firm's first entry is its opening balance (owner decision 2026-12-10); a site's is not.
+  const s = buildStatement(rows, from, to, { firstIsOpening: side !== 'site' });
+  const openingOn = from ? showDate(from) : s.openingDate ? showDate(s.openingDate) : '';
   const drCr = (paise: number) => (paise === 0 ? showPaise(0) : `${showPaise(Math.abs(paise))} ${paise > 0 ? t('ledger.dr') : t('ledger.cr')}`);
   // Dr/Cr alone does not say who owes whom, so a vendor's or client's balance also says it in words and colour.
   // In both, a debit balance is money we get: extra paid to a vendor, or what a client still owes.
@@ -227,7 +229,7 @@ async function Statement({ firm, id, side, other, site, subject, from, to, names
     words: closingWords,
     wordsTone: tone,
     head: { date: t('ledger.date'), particulars: t('ledger.particulars'), ref: t('ledger.billNo'), debit: t(`ledger.debit.${side}`), credit: t(`ledger.credit.${side}`), balance: t('ledger.balance') },
-    opening: { date: from ? showDate(from) : '', title: t('ledger.openingBalance'), debit: '', credit: '', balance: balanceText(s.opening) },
+    opening: { date: openingOn, title: t('ledger.openingBalance'), debit: '', credit: '', balance: balanceText(s.opening) },
     rows: s.lines.map((r) => ({
       date: showDate(r.date),
       title: `${t(`entryTypes.${r.entry_type}.title`)}${r.common ? ` (${t('ledger.common')})` : ''}`,
@@ -279,7 +281,7 @@ async function Statement({ firm, id, side, other, site, subject, from, to, names
               </thead>
               <StatementBody
                 opening={<tr>
-                  <td className="nowrap">{from ? showDate(from) : ''}</td>
+                  <td className="nowrap">{openingOn}</td>
                   <td><strong>{t('ledger.openingBalance')}</strong></td>
                   <td />
                   <td className="num" />
