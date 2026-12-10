@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { env } from '@/lib/supabase/env';
+import { SIGNING_KEYS } from '@/lib/supabase/keys';
 
 /** Keeps the Supabase session fresh on every request and sends signed-out visitors to /login. */
 export async function proxy(request: NextRequest) {
@@ -15,7 +16,7 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const { data } = await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims(undefined, { jwks: SIGNING_KEYS });
   if (!data?.claims && !request.nextUrl.pathname.startsWith('/login')) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';

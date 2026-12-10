@@ -1,9 +1,7 @@
 import { loadFailed } from '@/lib/errors';
-import { createClient as createReader } from '@supabase/supabase-js';
 import { unstable_cache } from 'next/cache';
 import type { Names } from '@/lib/ledger/plain';
-import { env } from '@/lib/supabase/env';
-import type { createClient } from '@/lib/supabase/server';
+import { clientFor, signedIn, type createClient } from '@/lib/supabase/server';
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -32,19 +30,10 @@ async function readNames(db: Reader): Promise<NameRows> {
  * (NAMES_TAG). Read with the person's own sign-in, so their read rules apply; never shared between people.
  */
 export async function loadNames(db: Db): Promise<Names & { people: Map<string, string> }> {
-  const [{ data: claims }, { data: session }] = await Promise.all([db.auth.getClaims(), db.auth.getSession()]);
-  const userId = claims?.claims.sub;
-  const token = session.session?.access_token;
-  const rows = userId && token
-    ? await unstable_cache(
-      // Cookies cannot be read inside a cached function, so it gets its own client with this person's token.
-      () => readNames(createReader(env('NEXT_PUBLIC_SUPABASE_URL'), env('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'), {
-        global: { headers: { Authorization: `Bearer ${token}` } },
-        auth: { persistSession: false, autoRefreshToken: false },
-      })),
-      ['names', userId],
-      { tags: [NAMES_TAG], revalidate: 300 },
-    )()
+  const who = await signedIn(db);
+  const rows = who
+    // Cookies cannot be read inside a cached function, so it gets its own client with this person's token.
+    ? await unstable_cache(() => readNames(clientFor(who.token)), ['names', who.userId], { tags: [NAMES_TAG], revalidate: 300 })()
     : await readNames(db);
   const map = (list: Row[]) => new Map(list.map((r) => [r.id, r.name]));
   return {

@@ -112,13 +112,15 @@ export async function updateUser(userId: string, _state: FormState, data: FormDa
     (error ? await explainError(error) : null) ??
     (await syncAssignments(db, 'user_firms', 'firm_id', userId, user.firms)) ??
     (await syncAssignments(db, 'user_sites', 'site_id', userId, user.sites));
+  // Before any refusal below: part of the change may be saved, and a person switched off must lose access at once
+  // (whoami, kept five minutes, is cleared by this tag too).
+  updateTag(NAMES_TAG);
   if (failure) return { errors: { _form: 'save_failed' }, detail: failure, values };
 
   if (user.password) {
     const { error: e } = await createAdminClient().auth.admin.updateUserById(userId, { password: user.password });
     if (e) return { errors: { _form: 'save_failed' }, detail: await explainError(e), values };
   }
-  updateTag(NAMES_TAG);
   revalidatePath('/users');
   redirect('/users');
 }

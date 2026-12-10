@@ -1,8 +1,10 @@
 import { loadFailed } from '@/lib/errors';
+import { unstable_cache } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
+import { NAMES_TAG } from '@/app/(app)/entries/data';
 import { allowedFirms, pickWorkingFirm, type Firm } from '@/lib/firm';
-import { createClient } from '@/lib/supabase/server';
+import { clientFor, createClient, signedIn } from '@/lib/supabase/server';
 
 export type AppRole = 'owner' | 'office' | 'supervisor' | 'labour';
 
@@ -16,24 +18,28 @@ export interface Profile {
   is_superadmin: boolean;
 }
 
-/** The signed-in user's profile, or null when signed out or deactivated. One lookup per request. */
-/** The signed-in user's id, read from their session token (checked locally, no trip to the database). */
-const getUserId = cache(async (): Promise<string | null> => {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  return data?.claims.sub ?? null;
-});
+type Whoami = { profile: Profile | null; firms: Firm[]; assigned: string[]; saved: string | null };
+
+/** Cleared when this person switches firm. Profile, firm and assignment saves clear NAMES_TAG, which clears it too. */
+export const whoamiTag = (userId: string) => `whoami:${userId}`;
 
 /**
- * Who is asking, in one request (app_whoami, 2026-12-01): their profile, the firms they may read (A to Z), the firms
- * assigned to them and the working firm they saved. Asked once per request and shared by everything below.
+ * Who is asking (app_whoami, 2026-12-01): their profile, the firms they may read (A to Z), the firms assigned to them and
+ * the working firm they saved. Kept per person for up to five minutes (2026-12-10): every page waited one trip to
+ * Supabase (~100 ms) for it before starting its own loads. Read with their own sign-in, never shared between people.
  */
-const whoami = cache(async (): Promise<{ profile: Profile | null; firms: Firm[]; assigned: string[]; saved: string | null } | null> => {
-  const userId = await getUserId();
-  if (!userId) return null;
-  const { data, error } = await (await createClient()).rpc('app_whoami');
-  if (error) loadFailed(error);
-  return data;
+const whoami = cache(async (): Promise<Whoami | null> => {
+  const who = await signedIn(await createClient());
+  if (!who) return null;
+  return unstable_cache(
+    async () => {
+      const { data, error } = await clientFor(who.token).rpc('app_whoami');
+      if (error) loadFailed(error);
+      return data as Whoami;
+    },
+    ['whoami', who.userId],
+    { tags: [NAMES_TAG, whoamiTag(who.userId)], revalidate: 300 },
+  )();
 });
 
 export const getProfile = cache(async (): Promise<Profile | null> => {

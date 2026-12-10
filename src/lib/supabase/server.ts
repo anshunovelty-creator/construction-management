@@ -1,6 +1,8 @@
 import { createServerClient } from '@supabase/ssr';
+import { createClient as createReader } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { env } from './env';
+import { SIGNING_KEYS } from './keys';
 
 /**
  * Longest wait for one request. Supabase stops a signed-in user's query after 8 s anyway, so nothing real takes longer;
@@ -27,6 +29,25 @@ async function steadyFetch(input: RequestInfo | URL, init?: RequestInit): Promis
     }
     await new Promise((wait) => setTimeout(wait, 300 * attempt));
   }
+}
+
+/**
+ * Supabase as one person, from their token: for cached reads (unstable_cache), which cannot read cookies. Their read
+ * rules still apply.
+ */
+export function clientFor(token: string) {
+  return createReader(env('NEXT_PUBLIC_SUPABASE_URL'), env('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'), {
+    global: { fetch: steadyFetch, headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+/** Who is signed in and their token, read from the session cookie (checked locally, no trip to Supabase). */
+export async function signedIn(db: Awaited<ReturnType<typeof createClient>>): Promise<{ userId: string; token: string } | null> {
+  const [{ data: claims }, { data: session }] = await Promise.all([db.auth.getClaims(undefined, { jwks: SIGNING_KEYS }), db.auth.getSession()]);
+  const userId = claims?.claims.sub;
+  const token = session.session?.access_token;
+  return userId && token ? { userId, token } : null;
 }
 
 /** Supabase as the signed-in user: every query goes through row level security. */
