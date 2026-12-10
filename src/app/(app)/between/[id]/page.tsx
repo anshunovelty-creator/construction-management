@@ -53,12 +53,14 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
   ]);
   if (error) loadFailed(error);
   const all = (data ?? []).map((r) => ({ ...r, amount: Number(r.amount_paise), balance: Number(r.balance_paise) }));
-  const rows = from ? all.filter((r) => r.entry_date >= from && r.entry_date <= to) : all;
-  const moved = rows.filter((r) => r.entry_type !== 'opening');
+  // The very first entry is the account's opening balance (owner decision 2026-12-10, as on the Ledger): it shows as
+  // Opening Balance on its date, whatever the period, never as a row of its own.
+  const first = all[0];
+  const rows = (from ? all.filter((r) => r.entry_date >= from && r.entry_date <= to) : all).filter((r) => r !== first);
   const before = from ? all.filter((r) => r.entry_date < from).at(-1) : undefined;
-  const start = (before?.balance ?? 0) + (rows.find((r) => r.entry_type === 'opening')?.amount ?? 0);
-  const given = moved.reduce((s, r) => s + Math.max(r.amount, 0), 0);
-  const got = moved.reduce((s, r) => s + Math.max(-r.amount, 0), 0);
+  const start = before ? before.balance : first && first.entry_date <= to ? first.amount : 0;
+  const given = rows.reduce((s, r) => s + Math.max(r.amount, 0), 0);
+  const got = rows.reduce((s, r) => s + Math.max(-r.amount, 0), 0);
   const now = all.at(-1)?.balance ?? 0;
 
   // Laid out like a party's page when they bill us, like a client's when we bill them (Setup → Firms: who bills whom);
@@ -150,10 +152,10 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
             </tr>
           </thead>
           <StatementBody
-            opening={moved.length === rows.length && (
-              <tr><td className="nowrap">{showDate(from ?? rows[0]?.entry_date ?? today)}</td><td><strong>{t('ledger.openingBalance')}</strong></td><td /><td /><td />
+            opening={
+              <tr><td className="nowrap">{showDate(from ?? first?.entry_date ?? today)}</td><td><strong>{t('ledger.openingBalance')}</strong></td><td /><td /><td />
                 <td className={`num strong${tone(start)}`}>{words(start)}</td></tr>
-            )}
+            }
             rows={rows.length === 0 ? [<tr key="none"><td colSpan={6} className="muted">{t(month ? 'between.noneInMonth' : 'between.noneYet')}</td></tr>] : rows.map((r) => (
               <tr key={r.entry_id}>
                 <td className="nowrap">{showDate(r.entry_date)}</td>
@@ -164,8 +166,8 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
                   {r.narration && r.entry_type !== 'opening' && <span className="ledger-note">{r.narration}</span>}
                 </td>
                 <td className="nowrap"><ListLink href={`/entries/${r.entry_id}`} className="serial underline">{r.serial}</ListLink></td>
-                <td className="num">{r.amount > 0 && r.entry_type !== 'opening' ? showPaise(r.amount) : ''}</td>
-                <td className="num">{r.amount < 0 && r.entry_type !== 'opening' ? showPaise(-r.amount) : ''}</td>
+                <td className="num">{r.amount > 0 ? showPaise(r.amount) : ''}</td>
+                <td className="num">{r.amount < 0 ? showPaise(-r.amount) : ''}</td>
                 <td className={`num${tone(r.balance)}`}>{words(r.balance)}</td>
               </tr>
             ))}
