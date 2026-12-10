@@ -1,5 +1,6 @@
 'use server';
 
+import { explainError } from '@/lib/explain-error';
 import { revalidatePath } from 'next/cache';
 import { requireProfile } from '@/lib/auth';
 import { rupeesToPaise } from '@/lib/money';
@@ -23,16 +24,16 @@ export async function saveMatch(accountId: string, input: MatchInput): Promise<{
   const db = await createClient();
   if (input.unticks.length > 0) {
     const { error } = await db.from('bank_ticks').delete().eq('money_account_id', accountId).in('entry_id', input.unticks);
-    if (error) return { error: 'not_saved', detail: error.message };
+    if (error) return { error: 'not_saved', detail: await explainError(error) };
   }
   if (input.ticks.length > 0) {
     const { error } = await db.from('bank_ticks').upsert(
       input.ticks.map((t) => ({ entry_id: t.id, money_account_id: accountId, cleared_on: t.clearedOn })), { onConflict: 'entry_id,money_account_id' });
-    if (error) return { error: 'not_saved', detail: error.message };
+    if (error) return { error: 'not_saved', detail: await explainError(error) };
   }
   const { error } = await db.from('bank_statements').upsert(
     { money_account_id: accountId, statement_date: input.date, balance_paise: input.overdrawn ? -balance : balance }, { onConflict: 'money_account_id,statement_date' });
-  if (error) return { error: 'not_saved', detail: error.message };
+  if (error) return { error: 'not_saved', detail: await explainError(error) };
   revalidatePath('/', 'layout');
   return { saved: true };
 }

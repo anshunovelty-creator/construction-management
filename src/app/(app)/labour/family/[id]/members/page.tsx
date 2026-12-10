@@ -27,7 +27,7 @@ export default async function MembersPage({ params, searchParams }: {
       <CollapsiblePageHeader back={{ href: `/labour/family/${id}`, label: head.name }} title={t('labour.manageMembersOf', { name: head.name })}
         bar={<Link href={`/labour/new?head=${id}`} className="btn">{t('labour.addMemberShort')}</Link>}>
         <p className="lede">{t('labour.membersLede')}</p>
-        {error && <p className="banner bad">{t(`labour.errors.${error}`)}</p>}
+        {error && <p className="banner bad">{t.has(`labour.errors.${error}`) ? t(`labour.errors.${error}`) : error}</p>}
       </CollapsiblePageHeader>
       <div className="card table-wrap flush">
         <table className="ledger">

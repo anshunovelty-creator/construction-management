@@ -1,5 +1,6 @@
 'use server';
 
+import { explainError } from '@/lib/explain-error';
 import { revalidatePath, updateTag } from 'next/cache';
 import { NAMES_TAG } from '@/app/(app)/entries/data';
 import { redirect } from 'next/navigation';
@@ -75,12 +76,12 @@ async function writeMaster(slug: string, id: string | null, data: FormData): Pro
     if (message.includes('parties_operator_is_staff')) return { fail: { errors: { is_operator: 'operator_staff' }, values } };
     if (message.includes('parties_left_after_start')) return { fail: { errors: { left_on: 'left_before_start' }, values } };
     const duplicate = error?.code === '23505';
-    return { fail: { errors: { _form: duplicate ? 'duplicate' : 'save_failed' }, detail: duplicate ? undefined : message || undefined, values } };
+    return { fail: { errors: { _form: duplicate ? 'duplicate' : 'save_failed' }, detail: duplicate || !error ? undefined : await explainError(error), values } };
   }
   updateTag(NAMES_TAG); // a firm, party, site or account may have been added or renamed
   if (!opening) return { row: added };
   const { error: refused } = await db.rpc('app_post_entry', { p_entry: openingMoneyBalance({ account: { id: added.id, kind: added.kind, firmId: added.firm_id }, ...opening }) });
-  return { row: added, openingRefused: refused?.message };
+  return { row: added, openingRefused: refused ? await explainError(refused) : undefined };
 }
 
 /** Adds (id = null) or edits a master row on its Setup screen. */
@@ -214,12 +215,12 @@ export async function saveMix(id: string | null, _state: MixState, data: FormDat
   const saved = id
     ? await db.from('mixes').update(row).eq('id', id).select('id').single()
     : await db.from('mixes').insert(row).select('id').single();
-  if (saved.error) return saved.error.code === '23505' ? { error: 'duplicate' } : { error: 'save_failed', detail: saved.error.message };
+  if (saved.error) return saved.error.code === '23505' ? { error: 'duplicate' } : { error: 'save_failed', detail: await explainError(saved.error) };
   // ponytail: two steps, not one transaction; if the second fails the work keeps no materials until it is saved again.
   const mixId = saved.data.id as string;
   const cleared = await db.from('mix_items').delete().eq('mix_id', mixId);
   const added = cleared.error ?? (await db.from('mix_items').insert(items.map((x) => ({ ...x, mix_id: mixId })))).error;
-  if (added) return { error: 'save_failed', detail: added.message };
+  if (added) return { error: 'save_failed', detail: await explainError(added) };
   revalidatePath('/masters/mixes');
   revalidatePath('/report');
   redirect('/masters/mixes');

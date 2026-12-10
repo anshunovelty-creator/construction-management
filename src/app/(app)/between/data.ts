@@ -1,3 +1,4 @@
+import { loadFailed } from '@/lib/errors';
 import type { ListPerson } from '@/components/pay-list';
 import type { createClient } from '@/lib/supabase/server';
 import { allRows } from '../labour/data';
@@ -30,7 +31,7 @@ export interface FirmLink { id: string; supplier_id: string; taker_id: string; i
 export async function loadLinks(db: Db): Promise<FirmLink[]> {
   // Failing loudly: an empty list would quietly hide every pair of firms.
   const { data, error } = await db.from('firm_links').select('id, supplier_id, taker_id, is_active').returns<FirmLink[]>();
-  if (error) throw new Error(error.message);
+  if (error) loadFailed(error);
   return data ?? [];
 }
 /** `supplier` may bill `taker` now. */
@@ -59,7 +60,7 @@ export async function loadFirmLines(db: Db, firmId: string, others: Pick<OurFirm
 /** What each firm owes each other firm now: `dues.get("a/b")` above zero means firm b owes firm a. */
 export async function loadDues(db: Db): Promise<Map<string, number>> {
   const { data, error } = await db.from('balances').select('firm_id, counter_firm_id, amount_paise').eq('account', 'inter_firm');
-  if (error) throw new Error(error.message);
+  if (error) loadFailed(error);
   const dues = new Map<string, number>();
   for (const r of data ?? []) {
     const key = `${r.firm_id}/${r.counter_firm_id}`;

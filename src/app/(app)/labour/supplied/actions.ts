@@ -1,5 +1,6 @@
 'use server';
 
+import { explainError } from '@/lib/explain-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -111,7 +112,7 @@ export async function confirmSupplied(month: string, data: FormData): Promise<vo
     }
     if (charged === 0) {
       const { error } = await db.rpc('app_reverse_entry', { p_entry_id: old!.entryId, p_reason: 'No labour at this site any more' });
-      if (error) refused.push(`${place.name}: ${error.message}`);
+      if (error) refused.push(`${place.name}: ${await explainError(error)}`);
       continue;
     }
     const bp = (name: string) => {
@@ -128,7 +129,7 @@ export async function confirmSupplied(month: string, data: FormData): Promise<vo
     const { error } = old
       ? await db.rpc('app_replace_entry', { p_old_id: old.entryId, p_new: draft, p_reason: 'Month confirmed again' })
       : await db.rpc('app_post_entry', { p_entry: draft });
-    if (error) refused.push(`${place.name}: ${error.message}`);
+    if (error) refused.push(`${place.name}: ${await explainError(error)}`);
   }
   revalidatePath('/', 'layout');
   if (refused.length > 0) redirect(`/labour/supplied?month=${month}&refused=${encodeURIComponent(refused.join('\n'))}`);

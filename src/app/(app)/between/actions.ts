@@ -1,5 +1,6 @@
 'use server';
 
+import { explainError } from '@/lib/explain-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { FormState } from '@/components/form';
@@ -81,10 +82,10 @@ export async function postBetween(firmId: string, counterId: string, entryId: st
   } catch (error) {
     const message = (error as Error).message;
     if (message === 'charges_bank') return refuse('charges_bank');
-    return { errors: { _form: 'save_failed' }, detail: message };
+    return { errors: { _form: "save_failed" }, detail: await explainError(error as Error) };
   }
   const { data, error } = await db.rpc('app_post_entry', { p_entry: draft });
-  if (error) return { errors: { _form: 'save_failed' }, detail: error.message };
+  if (error) return { errors: { _form: 'save_failed' }, detail: await explainError(error) };
   revalidatePath('/', 'layout');
   return data as Saved;
 }
@@ -117,7 +118,7 @@ export async function saveFirmOpening(firmId: string, counterId: string, data: F
     : old
       ? await db.rpc('app_replace_entry', { p_old_id: old, p_new: draft, p_reason: reason })
       : await db.rpc('app_post_entry', { p_entry: draft });
-  if (error) fail(error.message);
+  if (error) fail(await explainError(error));
   revalidatePath('/', 'layout');
   redirect(`/between/${counterId}?month=${date.slice(0, 7)}`);
 }

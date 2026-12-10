@@ -13,7 +13,7 @@ export default async function NewMachinePage({ searchParams }: { searchParams: P
     <>
       <Link href="/machines" className="back"><Icon name="chevronLeft" size={16} /> {t('machines.title')}</Link>
       <h1>{t('machines.add')}</h1>
-      {error && <p className="banner bad">{t(`machines.errors.${error}`)}</p>}
+      {error && <p className="banner bad">{t.has(`machines.errors.${error}`) ? t(`machines.errors.${error}`) : error}</p>}
       <MachineForm action={saveMachine.bind(null, null)} t={t} />
     </>
   );

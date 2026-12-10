@@ -33,7 +33,7 @@ export default async function OpeningPage({ params, searchParams }: {
       <Link href={`/labour/family/${head.id}`} className="back"><Icon name="chevronLeft" size={16} /> {head.name}</Link>
       <h1>{t('labour.opening.title', { name: head.name })}</h1>
       <p className="lede">{t('labour.opening.lede')}</p>
-      {error && <p className="banner bad">{t(`labour.errors.${error}`)}</p>}
+      {error && <p className="banner bad">{t.has(`labour.errors.${error}`) ? t(`labour.errors.${error}`) : error}</p>}
       {opening && (
         <p className={`banner${amount < 0 ? '' : ' bad'}`}>
           {t(amount < 0 ? 'labour.opening.nowExtra' : 'labour.opening.nowPay', { amount: showPaise(Math.abs(amount)) })}

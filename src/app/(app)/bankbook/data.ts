@@ -1,3 +1,4 @@
+import { loadFailed } from '@/lib/errors';
 import type { ListPerson } from '@/components/pay-list';
 import { PAPER_NAMES, type MachineService } from '@/lib/machines';
 import type { PopupAccount, PopupPerson } from '@/components/money-popup';
@@ -42,7 +43,7 @@ export async function loadAccounts(db: Db): Promise<Account[]> {
     db.from('money_accounts').select('id, name, kind, firm_id, is_active').order('name'),
     db.from('balances').select('money_account_id, amount_paise').eq('account', 'money'),
   ]);
-  if (error) throw new Error(error.message);
+  if (error) loadFailed(error);
   const held = new Map<string, number>();
   for (const b of balances ?? []) held.set(b.money_account_id as string, (held.get(b.money_account_id as string) ?? 0) + Number(b.amount_paise));
   return (accounts ?? []).map((a) => ({ ...a, balance: held.get(a.id) ?? 0 })).filter((a) => a.is_active || a.balance !== 0) as Account[];
@@ -134,7 +135,7 @@ export async function loadUnpaid(db: Db): Promise<Unpaid[]> {
       .returns<{ id: string; service_date: string; note: string; cost_paise: number | string; on_bill: boolean | null; kind: MachineService['kind']; paper_no: string | null; machine: { id: string; name: string } | null }[]>(),
   ]);
   const error = costs.error ?? services.error;
-  if (error) throw new Error(error.message);
+  if (error) loadFailed(error);
   return [
     ...(costs.data ?? []).map((r) => ({ kind: 'cost' as const, id: r.id, date: r.work_date, placeId: r.site?.id ?? '', place: r.site?.name ?? '', what: r.description, head: r.cost_head, amount: Number(r.amount_paise), onBill: r.on_bill === true })),
     ...(services.data ?? []).map((r) => ({ kind: 'service' as const, id: r.id, date: r.service_date, placeId: r.machine?.id ?? '', place: r.machine?.name ?? '', what: [r.kind && r.kind !== 'service' ? `${PAPER_NAMES[r.kind]} ${r.paper_no ?? ''}`.trim() : '', r.note].filter(Boolean).join(' · '), amount: Number(r.cost_paise), onBill: r.on_bill === true })),
@@ -148,7 +149,7 @@ export async function allMoneyRows(db: Db, accountId: string): Promise<MoneyRow[
   const rows: MoneyRow[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db.from('money_rows').select('*').eq('money_account_id', accountId).order('position').range(from, from + 999).returns<MoneyRow[]>();
-    if (error) throw new Error(error.message);
+    if (error) loadFailed(error);
     rows.push(...(data ?? []));
     if ((data ?? []).length < 1000) return rows;
   }

@@ -169,7 +169,7 @@ export function ReceiveMoney({ side = 'client', name, firm, total, received, bal
         });
       } catch {
         setSending(false);
-        setFailed(t('errors.save_failed'));
+        setFailed(`${t('errors.save_failed')} (${t('problems.unreachable')})`);
       }
     });
   };

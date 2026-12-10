@@ -1,5 +1,6 @@
 'use server';
 
+import { explainError } from '@/lib/explain-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
@@ -49,7 +50,7 @@ export async function saveOpening(firmId: string, partyId: string, entryId: stri
       draft.id = entryId;
       return old ? db.rpc('app_replace_entry', { p_old_id: old.entry_id, p_new: draft, p_reason: reason }) : db.rpc('app_post_entry', { p_entry: draft });
     })();
-  if (error) fail(error.message);
+  if (error) fail(await explainError(error));
   revalidatePath('/', 'layout');
   redirect(back);
 }

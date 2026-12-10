@@ -25,7 +25,7 @@ export default async function NewLabourWorkerPage({ searchParams }: { searchPara
         : <Link href="/labour" className="back"><Icon name="chevronLeft" size={16} /> {t('labour.tabs.workers')}</Link>}
       <h1>{family ? t('labour.addMember', { name: family.name }) : t('labour.addWorker')}</h1>
       {!family && <p className="lede">{t('labour.newWorkerLede')}</p>}
-      {error && <p className="banner bad">{t(`labour.errors.${error}`)}</p>}
+      {error && <p className="banner bad">{t.has(`labour.errors.${error}`) ? t(`labour.errors.${error}`) : error}</p>}
       <WorkerForm action={saveWorker.bind(null, null)} today={todayInIndia()} head={head} charge={profile.role === 'labour' ? undefined : null} t={t} />
     </>
   );

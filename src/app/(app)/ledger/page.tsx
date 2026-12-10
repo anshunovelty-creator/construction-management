@@ -1,3 +1,4 @@
+import { loadFailed } from '@/lib/errors';
 import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { ListLink } from '@/components/list-link';
@@ -151,7 +152,7 @@ async function Statement({ firm, id, side, other, site, subject, from, to, names
     // The account between the two firms: above zero they owe us (debit), below zero we owe them (credit).
     const { data, error } = await db.from('firm_rows').select('*').eq('firm_id', firm.id).eq('counter_firm_id', id)
       .order('position').returns<FirmRow[]>();
-    if (error) throw new Error(error.message);
+    if (error) loadFailed(error);
     rows = (data ?? []).map((r) => {
       const amount = Number(r.amount_paise);
       return {
@@ -164,18 +165,18 @@ async function Statement({ firm, id, side, other, site, subject, from, to, names
   } else if (side === 'vendor') {
     const { data, error } = await db.from('party_rows').select('*').eq('firm_id', firm.id).eq('party_id', id)
       .order('entry_date').order('serial').returns<VendorRow[]>();
-    if (error) throw new Error(error.message);
+    if (error) loadFailed(error);
     rows = vendorLines(data ?? [], names);
   } else if (side === 'client') {
     const { data, error } = await db.from('client_rows').select('*').eq('firm_id', firm.id).eq('party_id', id)
       .order('entry_date').order('serial').returns<ClientRow[]>();
-    if (error) throw new Error(error.message);
+    if (error) loadFailed(error);
     rows = clientLines(data ?? [], names, t);
   } else if (site) {
     // Costs paid from owner or supervisor cash belong to no firm; they are this site's too, marked "common".
     const { data, error } = await db.from('site_rows').select('*').eq('site_id', id).or(`firm_id.eq.${firm.id},firm_id.is.null`)
       .order('entry_date').order('serial').returns<SiteRow[]>();
-    if (error) throw new Error(error.message);
+    if (error) loadFailed(error);
     rows = (data ?? []).map((r) => ({
       ...base(r),
       detail: named(r.party_id && names.parties.get(r.party_id), r.item_names),

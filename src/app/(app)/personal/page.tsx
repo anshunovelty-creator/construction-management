@@ -1,3 +1,4 @@
+import { loadFailed } from '@/lib/errors';
 import { ListLink as Link } from '@/components/list-link';
 import { getTranslations } from 'next-intl/server';
 import { AutoForm } from '@/components/auto-form';
@@ -40,7 +41,7 @@ export default async function PersonalPage({ searchParams }: { searchParams: Pro
     query.order('entry_date', { ascending: false }).order('created_at', { ascending: false }).limit(1000).returns<Row[]>(),
     loadAccounts(db),
   ]);
-  if (error) throw new Error(error.message);
+  if (error) loadFailed(error);
   const accounts = everything.filter((a) => a.firm_id === firm.id);
   const all = (data ?? []).map((r) => ({ ...r, spent: -Number(r.amount_paise) }));
   const account = accounts.find((a) => a.id === asked.account);

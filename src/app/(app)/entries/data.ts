@@ -1,3 +1,4 @@
+import { loadFailed } from '@/lib/errors';
 import { createClient as createReader } from '@supabase/supabase-js';
 import { unstable_cache } from 'next/cache';
 import type { Names } from '@/lib/ledger/plain';
@@ -21,7 +22,7 @@ async function readNames(db: Reader): Promise<NameRows> {
     db.from('money_accounts').select('id, name'),
     db.from('profiles').select('user_id, full_name'),
   ]);
-  for (const r of [firms, parties, sites, accounts, people]) if (r.error) throw new Error(r.error.message);
+  for (const r of [firms, parties, sites, accounts, people]) if (r.error) loadFailed(r.error);
   return { firms: firms.data ?? [], parties: parties.data ?? [], sites: sites.data ?? [], accounts: accounts.data ?? [], people: people.data ?? [] } as NameRows;
 }
 

@@ -26,6 +26,8 @@ export function FirmSwitch({ firms, firm }: { firms: Firm[]; firm: Firm }) {
   const [state, action, pending] = useActionState(async (prev: SwitchState, data: FormData) => {
     const to = firms.find((f) => f.id === data.get('firm'));
     if (to) show(to);
+    // The page being left, so the switch can land on the new firm's matching page.
+    data.set('path', location.pathname + location.search);
     return switchFirm(prev, data);
   }, {});
   // The page under the switch dims until the new firm's figures are in.

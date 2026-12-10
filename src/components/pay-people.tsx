@@ -71,7 +71,7 @@ export function PayPeople({ rows, accounts, today, save, single = false }: {
       try {
         result = await save({ entryId: entryId.current, accountId: account, date, kind, note, anyway, charges: chargeable ? charges : '', lines: rows.flatMap((r) => (toPaise(amounts[r.id] ?? '') > 0 ? [{ id: r.id, amount: amounts[r.id]! }] : [])) });
       } catch {
-        result = { error: 'not_saved' };
+        result = { error: 'not_saved', detail: t('problems.unreachable') };
       }
       startTransition(() => {
         if ('serial' in result) {

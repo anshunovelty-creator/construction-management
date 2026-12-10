@@ -1,5 +1,6 @@
 'use server';
 
+import { explainError } from '@/lib/explain-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { FormState } from '@/components/form';
@@ -36,7 +37,7 @@ export async function addRental(_state: FormState, data: FormData): Promise<Form
     site_id: v.site_id, vendor_id: v.rented_from || null, item: v.rent_item, quantity: milli / 1000,
     rate_paise: rate, rented_on: v.rented_on, bill_no: v.bill_no || null,
   });
-  if (error) return { errors: { _form: 'save_failed' }, detail: error.message, values: v };
+  if (error) return { errors: { _form: 'save_failed' }, detail: await explainError(error), values: v };
   revalidatePath('/rentals');
   return { saved: v.rent_item };
 }
@@ -49,7 +50,7 @@ export async function updateRental(id: string, data: FormData): Promise<void> {
   if (returnedOn && !DATE.test(returnedOn)) redirect('/rentals?error=invalid_date');
   const { data: rows, error } = await (await createClient()).from('rentals')
     .update({ returned_on: returnedOn || null, bill_no: billNo || null }).eq('id', id).select('id');
-  if (error || !rows?.length) redirect(`/rentals?error=${encodeURIComponent(error?.message ?? 'not_saved')}`);
+  if (error || !rows?.length) redirect(`/rentals?error=${encodeURIComponent(error ? await explainError(error) : "not_saved")}`);
   revalidatePath('/rentals');
 }
 

@@ -100,7 +100,7 @@ export default async function FamilyPage({ params, searchParams }: {
             : <Stat label={t('party.balance')} value={showPaise(balance)} tone={balance > 0 ? 'owe' : 'done'} note={t(balance > 0 ? (single ? 'party.balanceNote' : 'labour.payHead') : 'party.nothingLeft')} morph="balance" />}
         </div>
       </CollapsiblePageHeader>
-      {error && <p className="banner bad">{t(`labour.errors.${error}`)}</p>}
+      {error && <p className="banner bad">{t.has(`labour.errors.${error}`) ? t(`labour.errors.${error}`) : error}</p>}
 
       <div className="toolbar">
         <h2>{showMonth(month)}</h2>

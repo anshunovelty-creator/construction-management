@@ -1369,7 +1369,8 @@
     "errors": {
       "need_name": "Type the material’s name.",
       "duplicate": "A material with this name is already in Setup. It may be switched off there: ask the office to switch it on.",
-      "save_failed": "Could not add the material. Try again."
+      "save_failed": "Could not add the material. Try again.",
+      "unreachable": "The server could not be reached or did not answer; check the internet. What you typed is kept: press Add again."
     }
   },
   "salary": {
@@ -2589,6 +2590,30 @@
       "hints": {
         "opening_amount": "What was left to pay them, or paid them extra, before the app. Leave it empty if nothing. It counts from the month of the date below."
       }
+    }
+  },
+  "problems": {
+    "ours": "Something went wrong on our side, not because of anything you did. Nothing saved before is lost. If it happens again, tell us this code: {ref}.",
+    "connection": "The connection to the server dropped or was too slow. Check the internet, then see whether it was saved before trying again.",
+    "unreachable": "the server could not be reached or did not answer; check the internet. What you typed is kept: press Save again",
+    "signed_out": "You have been signed out (the login expired or was switched off). Sign in again, then try once more.",
+    "allowed": "Your login is not allowed to do this. Ask the owner if you need it.",
+    "allowedWhy": "Your login is not allowed to do this: {why}.",
+    "duplicate": "This is already in the books: something with the same name or number exists.",
+    "in_use": "This is still used by other records, so it cannot be removed. Change or remove those first.",
+    "gone": "This is no longer there. It may have been deleted, perhaps from another phone. Reload the page.",
+    "too_big": "A number is too big. Check the amount or quantity typed.",
+    "notFound": {
+      "title": "This page is not here",
+      "home": "Go to Home",
+      "back": "Go back",
+      "between": "Your firm has no account with this firm. Each firm sees only the firms it is linked with (Setup → Firms). Switch firm at the top right, or open it from Parties or Clients.",
+      "bankbook": "This bank or cash account is not there for you. It may belong to another firm, or it was switched off or deleted.",
+      "entries": "This entry is not there. It may have been deleted, or it belongs to a firm your login cannot see.",
+      "party": "This party or client is not there. It may have been deleted (see Admin → Recycle bin), or the link is old.",
+      "people": "This person is not there. They may have been deleted, moved into a family, or the link is old.",
+      "machines": "This machine is not there. It may have been deleted, or the link is old.",
+      "other": "The link may be old or mistyped, or what it showed was deleted or belongs to another firm."
     }
   }
 }

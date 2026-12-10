@@ -1,3 +1,4 @@
+import { loadFailed } from '@/lib/errors';
 import { ListLink as Link } from '@/components/list-link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -46,7 +47,7 @@ export default async function BankbookPage({ params, searchParams }: {
     loadNames(db),
     db.from('bank_match').select('*').eq('money_account_id', id).order('statement_date', { ascending: false }).limit(1).maybeSingle<BankMatch>(),
   ]);
-  if (error) throw new Error(error.message);
+  if (error) loadFailed(error);
   const rows = (data ?? []).map((r) => ({ ...r, amount: Number(r.amount_paise), balance: Number(r.balance_paise) }));
   // An account's own opening balance is what it started with, not money that came in this month.
   const moved = rows.filter((r) => r.entry_type !== 'opening');

@@ -1,5 +1,6 @@
 'use server';
 
+import { explainError } from '@/lib/explain-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
@@ -49,7 +50,7 @@ export async function saveAccountOpening(accountId: string, data: FormData): Pro
         ? db.rpc('app_replace_entry', { p_old_id: old, p_new: draft, p_reason: reason })
         : db.rpc('app_post_entry', { p_entry: draft });
     })();
-  if (error) fail(error.message);
+  if (error) fail(await explainError(error));
   revalidatePath('/', 'layout');
   redirect(`/bankbook/${accountId}?month=${date.slice(0, 7)}`);
 }
@@ -64,7 +65,7 @@ export async function removeAccountOpening(accountId: string, data: FormData): P
   const old = await openingOf(db, accountId);
   if (old) {
     const { error } = await db.rpc('app_reverse_entry', { p_entry_id: old, p_reason: reason });
-    if (error) fail(error.message);
+    if (error) fail(await explainError(error));
   }
   revalidatePath('/', 'layout');
   redirect(`/bankbook/${accountId}`);
@@ -83,7 +84,7 @@ export async function countCash(accountId: string, countId: string, data: FormDa
   const { data: result, error } = await (await createClient()).rpc('app_count_cash', {
     p_id: countId, p_account: accountId, p_date: date, p_counted: counted, p_note: text(data, 'note'),
   });
-  if (error) fail(error.message);
+  if (error) fail(await explainError(error));
   revalidatePath('/', 'layout');
   redirect(`${page}?done=${(result as { difference: number }).difference}`);
 }
@@ -95,7 +96,7 @@ const CHARGES_BAD = 'Bank charges must be a rupee amount, and come out of a bank
 export async function markOnBill(kind: 'cost' | 'service', id: string, on: boolean): Promise<void> {
   await requireProfile('owner', 'office');
   const { error } = await (await createClient()).rpc('app_mark_on_bill', { p_kind: kind, p_id: id, p_on: on });
-  if (error) unpaidFail(error.message);
+  if (error) unpaidFail(await explainError(error));
   revalidatePath('/', 'layout');
   redirect('/bankbook/unpaid');
 }
@@ -115,7 +116,7 @@ export async function payService(id: string, entryId: string, data: FormData): P
   let entry = machineService({ id: entryId, account, amountPaise: Number(service.cost_paise), date: paidOn, narration: [service.machine?.name, service.note].filter(Boolean).join(' · ') });
   try { entry = withBankCharges(entry, account, typedCharges(data.get('charges'))); } catch { return unpaidFail(CHARGES_BAD); }
   const { error } = await db.rpc('app_pay_service', { p_service: id, p_entry: entry });
-  if (error) unpaidFail(error.message);
+  if (error) unpaidFail(await explainError(error));
   revalidatePath('/', 'layout');
   redirect('/bankbook/unpaid');
 }

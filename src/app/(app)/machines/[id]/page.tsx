@@ -56,7 +56,7 @@ export default async function MachinePage({ params, searchParams }: { params: Pr
           <Stat label={t('machines.totalCost')} value={showPaise(totalCost(services))} note={t('machines.services', { count: services.length })} />
         </div>
       </CollapsiblePageHeader>
-      {error && <p className="banner bad">{t(`machines.errors.${error}`)}</p>}
+      {error && <p className="banner bad">{t.has(`machines.errors.${error}`) ? t(`machines.errors.${error}`) : error}</p>}
 
 
       <form action={addService.bind(null, machine.id)} className="card labour-form no-print">

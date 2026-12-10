@@ -1,3 +1,4 @@
+import { loadFailed } from '@/lib/errors';
 import { ListLink as Link } from '@/components/list-link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -50,7 +51,7 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
     both ? loadChoices(db, bill, { working, t }) : {} as Awaited<ReturnType<typeof loadChoices>>,
     both ? db.from('machines').select('name').eq('is_active', true).order('name') : { data: [] as { name: string }[] },
   ]);
-  if (error) throw new Error(error.message);
+  if (error) loadFailed(error);
   const all = (data ?? []).map((r) => ({ ...r, amount: Number(r.amount_paise), balance: Number(r.balance_paise) }));
   const rows = from ? all.filter((r) => r.entry_date >= from && r.entry_date <= to) : all;
   const moved = rows.filter((r) => r.entry_type !== 'opening');

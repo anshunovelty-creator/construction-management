@@ -1,3 +1,4 @@
+import { loadFailed } from '@/lib/errors';
 import { ListLink as Link } from '@/components/list-link';
 import { getTranslations } from 'next-intl/server';
 import { AutoForm } from '@/components/auto-form';
@@ -24,7 +25,7 @@ export default async function MoneyFlowPage({ searchParams }: { searchParams: Pr
   const flow = db.from('money_flow').select('*').lte('month', month).eq('firm_id', working.firm.id);
   const held = db.from('balances').select('amount_paise').eq('account', 'money').eq('firm_id', working.firm.id);
   const [{ data, error }, { data: balances }] = await Promise.all([flow.returns<FlowRow[]>(), held]);
-  if (error) throw new Error(error.message);
+  if (error) loadFailed(error);
   const rows = (data ?? []).map((r) => ({ ...r, in: Number(r.in_paise), out: Number(r.out_paise) }));
   // An opening balance is what there was to start with, not money that came in.
   const opening = rows.filter((r) => r.month < month || r.entry_type === 'opening').reduce((s, r) => s + r.in - r.out, 0);

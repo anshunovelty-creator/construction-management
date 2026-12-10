@@ -35,7 +35,7 @@ export default async function BinPage({ searchParams }: { searchParams: Promise<
       <p className="lede">{t('bin.lede')}</p>
         {restored && <p className="banner" role="status">{t('bin.restored', { name: restored })}</p>}
         {purged && <p className="banner" role="status">{t('bin.purged')}</p>}
-        {error && <p className="banner bad" role="alert">{t(`bin.errors.${error}`)}</p>}
+        {error && <p className="banner bad" role="alert">{t.has(`bin.errors.${error}`) ? t(`bin.errors.${error}`) : error}</p>}
 
       </CollapsiblePageHeader>
       {items && items.length > 0 ? (

@@ -1,3 +1,4 @@
+import { loadFailed } from '@/lib/errors';
 import { ListLink as Link } from '@/components/list-link';
 import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
@@ -30,7 +31,7 @@ export default async function BankbooksPage() {
   const checks: Promise<Checks> = Promise.all([
     // Each account's last entry, all in one request (app_last_money_dates).
     db.rpc('app_last_money_dates', { p_firm: working.firm.id }).then(({ data, error }) => {
-      if (error) throw new Error(error.message);
+      if (error) loadFailed(error);
       return Object.entries((data ?? {}) as Record<string, string>);
     }),
     db.from('bank_match').select('*').order('statement_date', { ascending: false }).returns<BankMatch[]>(),

@@ -1,3 +1,4 @@
+import { loadFailed } from '@/lib/errors';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { allowedFirms, pickWorkingFirm, type Firm } from '@/lib/firm';
@@ -31,7 +32,7 @@ const whoami = cache(async (): Promise<{ profile: Profile | null; firms: Firm[];
   const userId = await getUserId();
   if (!userId) return null;
   const { data, error } = await (await createClient()).rpc('app_whoami');
-  if (error) throw new Error(error.message);
+  if (error) loadFailed(error);
   return data;
 });
 

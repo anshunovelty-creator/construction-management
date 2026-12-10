@@ -1,5 +1,6 @@
 'use server';
 
+import { explainError } from '@/lib/explain-error';
 import { revalidatePath, updateTag } from 'next/cache';
 import { NAMES_TAG } from '@/app/(app)/entries/data';
 import { redirect } from 'next/navigation';
@@ -34,17 +35,17 @@ async function syncAssignments(
   wanted: string[],
 ): Promise<string | null> {
   const { data, error } = await db.from(table).select(column).eq('user_id', userId);
-  if (error) return error.message;
+  if (error) return explainError(error);
   const current = (data as Record<string, string>[]).map((row) => row[column]!);
   const removed = current.filter((v) => !wanted.includes(v));
   const added = wanted.filter((v) => !current.includes(v));
   if (removed.length > 0) {
     const { error: e } = await db.from(table).delete().eq('user_id', userId).in(column, removed);
-    if (e) return e.message;
+    if (e) return explainError(e);
   }
   if (added.length > 0) {
     const { error: e } = await db.from(table).insert(added.map((v) => ({ user_id: userId, [column]: v })));
-    if (e) return e.message;
+    if (e) return explainError(e);
   }
   return null;
 }
@@ -65,7 +66,7 @@ export async function createUser(_state: FormState, data: FormData): Promise<For
   });
   if (error || !created.user) {
     const duplicate = error?.code === 'email_exists';
-    return { errors: { _form: duplicate ? 'duplicate' : 'save_failed' }, detail: duplicate ? undefined : error?.message, values };
+    return { errors: { _form: duplicate ? 'duplicate' : 'save_failed' }, detail: duplicate || !error ? undefined : await explainError(error), values };
   }
 
   const db = await createClient();
@@ -75,7 +76,7 @@ export async function createUser(_state: FormState, data: FormData): Promise<For
     .insert({ user_id: userId, email: user.email, full_name: user.full_name, role: user.role });
   if (profileError) {
     await admin.auth.admin.deleteUser(userId); // no profile yet, so nothing else points at this login
-    return { errors: { _form: 'save_failed' }, detail: profileError.message, values };
+    return { errors: { _form: 'save_failed' }, detail: await explainError(profileError), values };
   }
   const failure =
     (await syncAssignments(db, 'user_firms', 'firm_id', userId, user.firms)) ??
@@ -108,14 +109,14 @@ export async function updateUser(userId: string, _state: FormState, data: FormDa
     .update({ full_name: user.full_name, role: user.role, is_active: user.is_active })
     .eq('user_id', userId);
   const failure =
-    error?.message ??
+    (error ? await explainError(error) : null) ??
     (await syncAssignments(db, 'user_firms', 'firm_id', userId, user.firms)) ??
     (await syncAssignments(db, 'user_sites', 'site_id', userId, user.sites));
   if (failure) return { errors: { _form: 'save_failed' }, detail: failure, values };
 
   if (user.password) {
     const { error: e } = await createAdminClient().auth.admin.updateUserById(userId, { password: user.password });
-    if (e) return { errors: { _form: 'save_failed' }, detail: e.message, values };
+    if (e) return { errors: { _form: 'save_failed' }, detail: await explainError(e), values };
   }
   updateTag(NAMES_TAG);
   revalidatePath('/users');

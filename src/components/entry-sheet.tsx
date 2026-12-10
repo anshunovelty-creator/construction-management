@@ -149,7 +149,13 @@ export function EntrySheet({
     if (todo.length === 0) return setNotice(t('sheet.empty'));
     setNotice('');
     startTransition(async () => {
-      const results = await save(todo.map(({ id, cells }) => ({ id, cells })));
+      let results: Awaited<ReturnType<typeof save>>;
+      try {
+        results = await save(todo.map(({ id, cells }) => ({ id, cells })));
+      } catch {
+        // Nothing came back: every row stays as typed, to be saved again (each keeps its id, so none is saved twice).
+        return setNotice(`${t('errors.save_failed')} (${t('problems.unreachable')})`);
+      }
       setRows((all) => all.map((row) => (results[row.id] ? { ...row, result: results[row.id] } : row)));
       const saved = todo.filter((row) => isSaved({ ...row, result: results[row.id] })).length;
       setNotice(t('sheet.summary', { saved, failed: todo.length - saved }));

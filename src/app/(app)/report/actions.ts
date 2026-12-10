@@ -1,5 +1,6 @@
 'use server';
 
+import { explainError } from '@/lib/explain-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { LabourLine, OtherLine, LineState } from '@/components/labour-form';
@@ -44,7 +45,7 @@ function ratePaise(text: string | undefined): number | null {
 async function insertLines(table: Table, rows: object[]): Promise<LineState> {
   if (rows.length === 0) return { error: 'nothing' };
   const { error } = await (await createClient()).from(table).insert(rows);
-  if (error) return { error: error.code === '23505' ? 'already_marked' : 'save_failed', detail: error.code === '23505' ? undefined : error.message };
+  if (error) return { error: error.code === '23505' ? 'already_marked' : 'save_failed', detail: error.code === "23505" ? undefined : await explainError(error) };
   revalidatePath('/report');
   revalidatePath('/salary', 'layout');
   return { saved: Date.now() };
@@ -132,7 +133,7 @@ export async function addOtherCost(siteId: string, date: string, _state: LineSta
   if (unpaid.length > 0) batches.push({ entry: null, lines: unpaid });
   if (batches.length === 0) return { error: 'nothing' };
   const { error } = await db.rpc('app_pay', { p_batches: batches });
-  if (error) return { error: 'save_failed', detail: error.message };
+  if (error) return { error: 'save_failed', detail: await explainError(error) };
   revalidatePath('/', 'layout');
   return { saved: Date.now() };
 }
@@ -156,7 +157,7 @@ export async function payCost(id: string, entryId: string, siteId: string, date:
   try {
     entry = siteCashExpense({ id: entryId, from, siteId, costHead: cost.cost_head as CostHead, amountPaise: Number(cost.amount_paise), expenseDate: paidOn, narration: cost.description as string });
   } catch (error) {
-    return fail((error as Error).message);
+    return fail(await explainError(error as Error));
   }
   try {
     entry = withBankCharges(entry, from, typedCharges(data.get('charges')));
@@ -164,7 +165,7 @@ export async function payCost(id: string, entryId: string, siteId: string, date:
     return fail('Bank charges must be a rupee amount, and come out of a bank.');
   }
   const { error } = await db.rpc('app_pay_cost', { p_cost: id, p_entry: entry });
-  if (error) return fail(error.message);
+  if (error) return fail(await explainError(error));
   revalidatePath('/', 'layout');
   redirect(listed ? '/bankbook/unpaid' : `/report?site=${siteId}&date=${date}#other-title`);
 }
@@ -201,7 +202,7 @@ export async function addMaterialUse(siteId: string, date: string, _state: Mater
   }
   if (rows.length === 0) return { error: 'nothing' };
   const { error } = await (await createClient()).from('material_use').insert(rows);
-  if (error) return { error: 'save_failed', detail: error.message };
+  if (error) return { error: 'save_failed', detail: await explainError(error) };
   revalidatePath('/report');
   revalidatePath('/stock');
   return { saved: Date.now() };
@@ -256,7 +257,7 @@ export async function addWorkDone(siteId: string, date: string, _state: WorkStat
   }
   if (rows.length === 0) return { error: 'nothing' };
   const { error } = await db.from('work_done').insert(rows);
-  if (error) return { error: 'save_failed', detail: error.message };
+  if (error) return { error: 'save_failed', detail: await explainError(error) };
   revalidatePath('/report');
   return { saved: Date.now() };
 }
@@ -287,7 +288,7 @@ export async function saveReportNote(siteId: string, date: string, _state: LineS
   const { error } = note
     ? await db.from('report_note').upsert({ site_id: siteId, work_date: date, note }, { onConflict: 'site_id,work_date' })
     : await db.from('report_note').delete().eq('site_id', siteId).eq('work_date', date);
-  if (error) return { error: 'save_failed', detail: error.message };
+  if (error) return { error: 'save_failed', detail: await explainError(error) };
   revalidatePath('/report');
   return { saved: Date.now() };
 }

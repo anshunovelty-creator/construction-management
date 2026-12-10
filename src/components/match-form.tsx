@@ -55,7 +55,7 @@ export function MatchForm({ lines, opening, date: given, since, today, balance, 
           unticks: lines.filter((l) => l.clearedOn && !cleared[l.id]).map((l) => l.id),
         });
       } catch {
-        result = { error: 'not_saved' };
+        result = { error: 'not_saved', detail: t('problems.unreachable') };
       }
       setMessage('saved' in result ? { bad: false, text: t('match.saved') } : { bad: true, text: `${t(`match.errors.${result.error}`)}${result.detail ? ` (${result.detail})` : ''}` });
     });

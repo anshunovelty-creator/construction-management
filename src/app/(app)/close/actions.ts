@@ -1,5 +1,6 @@
 'use server';
 
+import { explainError } from '@/lib/explain-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireProfile } from '@/lib/auth';
@@ -13,7 +14,7 @@ export async function lockMonth(month: string): Promise<void> {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month >= todayInIndia().slice(0, 7)) redirect('/close');
   const { error } = await (await createClient()).rpc('app_lock_books', { p_through: `${month}-${daysInMonth(`${month}-01`)}`, p_reason: '' });
   revalidatePath('/', 'layout');
-  redirect(`/close?month=${month}${error ? `&error=${encodeURIComponent(error.message)}` : ''}`);
+  redirect(`/close?month=${month}${error ? `&error=${encodeURIComponent(await explainError(error))}` : ''}`);
 }
 
 /** Moves the lock back to the end of the month before, with a reason, so a mistake can be put right. */
@@ -24,5 +25,5 @@ export async function unlockMonth(month: string, data: FormData): Promise<void> 
   const before = new Date(Date.parse(`${month}-01T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   const { error } = await (await createClient()).rpc('app_lock_books', { p_through: before, p_reason: reason });
   revalidatePath('/', 'layout');
-  redirect(`/close?month=${month}${error ? `&error=${encodeURIComponent(error.message)}` : ''}`);
+  redirect(`/close?month=${month}${error ? `&error=${encodeURIComponent(await explainError(error))}` : ''}`);
 }

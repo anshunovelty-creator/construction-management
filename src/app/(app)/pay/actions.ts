@@ -1,5 +1,6 @@
 'use server';
 
+import { explainError } from '@/lib/explain-error';
 import { revalidatePath } from 'next/cache';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { wagesPaid, withBankCharges } from '@/lib/ledger/posting/other';
@@ -62,7 +63,7 @@ export async function payPeople(source: 'salary' | 'labour', input: PayInput): P
     }
   }
   const { data, error } = await db.rpc('app_pay', { p_batches: [{ entry, lines }] });
-  if (error) return { error: 'not_saved', detail: error.message };
+  if (error) return { error: 'not_saved', detail: await explainError(error) };
   revalidatePath('/', 'layout');
   return { serial: (data as { serial: string }[])[0]!.serial };
 }

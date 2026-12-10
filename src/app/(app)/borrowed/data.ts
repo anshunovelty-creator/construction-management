@@ -1,3 +1,4 @@
+import { loadFailed } from '@/lib/errors';
 import type { PopupPerson } from '@/components/money-popup';
 import type { createClient } from '@/lib/supabase/server';
 
@@ -30,7 +31,7 @@ export async function loadLoans(db: Db, firmId: string): Promise<LoanRow[]> {
       .select('entry_id, serial, entry_date, party_id, reference, narration, amount_paise, created_at').eq('firm_id', firmId),
   ]);
   const error = moved.error ?? opened.error;
-  if (error) throw new Error(error.message);
+  if (error) loadFailed(error);
   // Openings first on their day, as on every statement.
   const rows = [...(opened.data ?? []).map((r) => ({ ...r, money_account_id: null, opening: true })), ...(moved.data ?? [])];
   return rows.sort((a, b) => a.entry_date.localeCompare(b.entry_date) || Number('opening' in b) - Number('opening' in a)
@@ -59,7 +60,7 @@ export async function loadLenders(db: Db, firmId: string): Promise<Lender[]> {
     loadLoans(db, firmId),
     db.from('parties').select('id, name, is_active').eq('kind', 'lender').order('name'),
   ]);
-  if (error) throw new Error(error.message);
+  if (error) loadFailed(error);
   return lendersOf(rows, people ?? []);
 }
 

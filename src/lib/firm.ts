@@ -17,6 +17,30 @@ export function pickWorkingFirm(allowed: Firm[], savedId: string | null | undefi
 }
 
 /**
+ * Where the firm switch lands, from `path` (path + query) on leaving firm `from` for firm `to`, so a page that belonged
+ * to the firm left never turns into "page not found" (owner's complaint 2026-12-10). The account with another firm,
+ * opened from `from`, becomes the same account seen from `to` when `to` is that other firm, and Home when `to` has no
+ * account with it; a bank's page goes back to the Bankbook (an account belongs to one firm). Any other page stays.
+ * `linked(a, b)`: whether two firms have an account together (Setup → Firms).
+ */
+export function pathAfterSwitch(path: string, from: string, to: string, linked: (a: string, b: string) => boolean): string {
+  if (!path.startsWith('/') || path.startsWith('//')) return path;
+  const between = /^\/between\/([0-9a-f-]{36})(.*)$/i.exec(path);
+  if (between) {
+    const [, id, rest] = between;
+    if (id === to) return `/between/${from}${rest}`;
+    return linked(to, id!) ? path : '/overview';
+  }
+  if (/^\/bankbook\/[0-9a-f-]{36}/i.test(path)) return '/bankbook';
+  const url = new URL(path, 'http://app');
+  const firm = url.pathname === '/ledger' ? /^firm:(.+)$/.exec(url.searchParams.get('of') ?? '')?.[1] : undefined;
+  if (!firm) return path;
+  if (firm === to) url.searchParams.set('of', `firm:${from}`);
+  else if (!linked(to, firm)) return '/ledger';
+  return `/ledger${url.search}`;
+}
+
+/**
  * The firms a save is checked against (`allowed` in `firmErrors`): null only for supervisors, who post without a firm.
  * Anyone else with no working firm (office staff with no firm assigned) gets none, so nothing they save gets through.
  */

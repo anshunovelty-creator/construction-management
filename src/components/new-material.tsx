@@ -32,7 +32,7 @@ export function NewMaterial({ name, units, kind, onAdded, onClose }: {
   async function add() {
     setSaving(true);
     setError('');
-    const result = await addMaterial(text, unitId, kind);
+    const result = await addMaterial(text, unitId, kind).catch(() => ({ error: 'unreachable' }) as const);
     setSaving(false);
     if ('error' in result) return setError(result.error);
     onAdded({ ...result, unitId });

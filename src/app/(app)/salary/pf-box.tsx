@@ -20,7 +20,7 @@ export function PfBox({ id, month, paise, label }: { id: string; month: string; 
     try { amount = value.trim() === '' ? 0 : rupeesToPaise(value); } catch { setValue(shown); return; }
     if (amount === paise) return;
     // Not saved: back to what was saved, so the box never shows a PF that is not being cut.
-    start(async () => { if (!(await setPf(id, month, amount))) setValue(shown); });
+    start(async () => { if (!(await setPf(id, month, amount).catch(() => false))) setValue(shown); });
   };
   return (
     <input className="pf-box" aria-label={label} title={label} aria-busy={pending} value={value} placeholder="–"

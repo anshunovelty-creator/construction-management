@@ -1,3 +1,4 @@
+import { loadFailed } from '@/lib/errors';
 import { familyLedger, labourLedger, rateFor, type LabourMoney, type LabourOpening, type LabourMonth, type LabourRate, type LedgerMonth } from '@/lib/labour';
 import type { createClient } from '@/lib/supabase/server';
 import type { GridFamily } from './month/month-grid';
@@ -25,7 +26,7 @@ export async function allRows<T>(db: Db, table: string, order: string[], filter?
     if (filter) query = query.eq(filter[0], filter[1]);
     for (const column of order) query = query.order(column);
     const { data, error } = await query.range(from, from + 999);
-    if (error) throw new Error(error.message);
+    if (error) loadFailed(error);
     rows.push(...(data as T[]));
     if ((data ?? []).length < 1000) return rows;
   }

@@ -1,3 +1,4 @@
+import { loadFailed } from '@/lib/errors';
 import { ListLink as Link } from '@/components/list-link';
 import { getTranslations } from 'next-intl/server';
 import { AutoForm } from '@/components/auto-form';
@@ -25,7 +26,7 @@ export default async function CloseMonthPage({ searchParams }: { searchParams: P
   const [[accounts, ends], firms, dues, names, { data: locks }, { data: statements }, { data: counts }, { data: unknown }, { data: proof }] = await Promise.all([
     // What every account held at the month's end, in one request (app_money_at).
     Promise.all([loadAccounts(db), db.rpc('app_money_at', { p_date: end })]).then(([accounts, { data, error }]) => {
-      if (error) throw new Error(error.message);
+      if (error) loadFailed(error);
       const at = (data ?? {}) as Record<string, number>;
       return [accounts, accounts.filter((a) => a.firm_id).map((a) => ({ data: a.id in at ? { money_account_id: a.id, balance_paise: at[a.id]! } as MoneyRow : null }))] as const;
     }),

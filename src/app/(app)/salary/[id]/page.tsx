@@ -114,7 +114,7 @@ export default async function SalarySlipPage({
             : <Stat label={t('party.balance')} value={showPaise(figures.balance)} tone={figures.balance > 0 ? 'owe' : 'done'} note={t(figures.balance > 0 ? 'party.balanceNote' : 'party.nothingLeft')} morph="balance" />}
         </div>
       </CollapsiblePageHeader>
-      {asked.error && <p className="banner bad">{t(`labour.errors.${asked.error}`)}</p>}
+      {asked.error && <p className="banner bad">{t.has(`labour.errors.${asked.error}`) ? t(`labour.errors.${asked.error}`) : asked.error}</p>}
 
       <h2 id="money">{t('salary.moneyTitle', { name: person.name })}</h2>
       <p className="muted no-print">{t('salary.moneyLede')}</p>

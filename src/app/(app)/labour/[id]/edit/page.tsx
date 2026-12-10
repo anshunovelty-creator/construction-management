@@ -34,7 +34,7 @@ export default async function EditLabourWorkerPage({ params, searchParams }: { p
         ? <Link href={`/labour/family/${id}`} className="back"><Icon name="chevronLeft" size={16} /> {t('labour.tabs.workers')}</Link>
         : <Link href={`/labour/family/${person.head_id}/members`} className="back"><Icon name="chevronLeft" size={16} /> {t('labour.manageMembers')}</Link>}
       <h1>{t('labour.changeOf', { name: person.name })}</h1>
-      {error && <p className="banner bad">{t(`labour.errors.${error}`)}</p>}
+      {error && <p className="banner bad">{t.has(`labour.errors.${error}`) ? t(`labour.errors.${error}`) : error}</p>}
       <WorkerForm action={saveWorker.bind(null, id)} worker={person} rate={rateFor(person.rates, today.slice(0, 7))} today={today}
         charge={profile.role === 'labour' ? undefined : charges?.[0]?.rate_paise ? Number(charges[0].rate_paise) : null}
         families={families} familyLocked={familyLocked} t={t} />

@@ -25,7 +25,7 @@ export default async function LabourPlacesPage({ searchParams }: { searchParams:
     <>
       <CollapsiblePageHeader back={{ href: '/labour/supplied', label: t('supplied.title') }} title={t('supplied.places')}>
         <p className="lede">{t('supplied.placesLede')}</p>
-        {error && <p className="banner bad" role="alert">{t(`labour.errors.${error}`)}</p>}
+        {error && <p className="banner bad" role="alert">{t.has(`labour.errors.${error}`) ? t(`labour.errors.${error}`) : error}</p>}
       </CollapsiblePageHeader>
       <form action={addPlace} className="card labour-form">
         <h2 className="labour-form-title">{t('supplied.addSite')}</h2>

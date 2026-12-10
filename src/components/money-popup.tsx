@@ -155,7 +155,7 @@ export function MoneyPopup({ mode, firm, account, accounts, people, others = [],
       try {
         result = await save(entryId.current, SLUG[why], firm.id, cells);
       } catch {
-        result = { errors: { _form: 'save_failed' } };
+        result = { errors: { _form: 'save_failed' }, detail: t('problems.unreachable') };
       }
       startTransition(() => {
         // Sorted out: on to the entry that took its place.

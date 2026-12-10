@@ -1,5 +1,6 @@
 'use server';
 
+import { explainError } from '@/lib/explain-error';
 import { partyLine, roundOffAmount, roundOffDraft } from '@/lib/ledger/round-off';
 import { revalidatePath } from 'next/cache';
 import { redirect, RedirectType } from 'next/navigation';
@@ -239,7 +240,7 @@ async function saveEntry(slug: string, firmId: string | null, data: FormData, db
     const message = (error as Error).message;
     if (message === 'payment_method') return { errors: { payment_method: 'method_account' }, values };
     if (message === 'charges_bank') return { errors: { charges: 'charges_bank' }, values };
-    return { errors: { _form: 'save_failed' }, detail: message, values };
+    return { errors: { _form: "save_failed" }, detail: await explainError(error as Error), values };
   }
   if (entryId && UUID.test(entryId)) draft.id = entryId;
   const repeat = await sameBillNumber(db, draft, replaces?.id);
@@ -250,12 +251,12 @@ async function saveEntry(slug: string, firmId: string | null, data: FormData, db
   }
   if (replaces) {
     const { data: done, error } = await db.rpc('app_replace_entry', { p_old_id: replaces.id, p_new: draft, p_reason: replaces.reason });
-    if (error) return { errors: { _form: 'save_failed' }, detail: error.message, values };
+    if (error) return { errors: { _form: 'save_failed' }, detail: await explainError(error), values };
     await clearSmallRemainder(db, draft);
     return (done as { entry: Saved }).entry;
   }
   const { data: result, error } = await db.rpc('app_post_entry', { p_entry: draft });
-  if (error) return { errors: { _form: 'save_failed' }, detail: error.message, values };
+  if (error) return { errors: { _form: 'save_failed' }, detail: await explainError(error), values };
   if (!(result as { duplicate?: boolean }).duplicate) await clearSmallRemainder(db, draft);
   return result as Saved;
 }
@@ -410,8 +411,10 @@ export async function postMoney(entryId: string, slug: string, firmId: string, c
 }
 
 // Replace, not push: after a cancel the browser's back (and the page's Back link) still returns to where the entry was opened from.
-const backTo = (id: string, error?: { message: string } | null) =>
-  redirect(`/entries/${id}${error ? `?error=${encodeURIComponent(error.message)}` : ''}`, RedirectType.replace);
+// `error` is a key under errors.* or a sentence already in plain words.
+function backTo(id: string, error?: string): never {
+  redirect(`/entries/${id}${error ? `?error=${encodeURIComponent(error)}` : ''}`, RedirectType.replace);
+}
 
 /**
  * Deletes an entry (the super-admin alone, owner decision 2026-12-04): posts its exact opposite on the same date, recording
@@ -422,15 +425,15 @@ const backTo = (id: string, error?: { message: string } | null) =>
 export async function cancelEntry(id: string, returnTo: string | null, data: FormData): Promise<void> {
   await requireSuperadmin();
   const reason = String(data.get('reason') ?? '').trim();
-  if (reason === '') backTo(id, { message: 'reason_required' });
+  if (reason === '') backTo(id, 'reason_required');
   const db = await createClient();
   const { data: entry } = await db.from('entries').select('serial').eq('id', id).maybeSingle<{ serial: string }>();
-  if (!entry || !sameName(String(data.get('confirm') ?? ''), entry.serial)) backTo(id, { message: 'serial_mismatch' });
+  if (!entry || !sameName(String(data.get('confirm') ?? ''), entry.serial)) backTo(id, 'serial_mismatch');
   const { error } = await db.rpc('app_untick_and_delete', { p_entry_id: id, p_reason: reason });
   revalidatePath('/', 'layout');
   // Only a page of this app: a path, never another site.
   if (!error && returnTo?.startsWith('/') && !returnTo.startsWith('//') && !returnTo.includes('\\')) redirect(returnTo, RedirectType.replace);
-  backTo(id, error);
+  backTo(id, error ? await explainError(error) : undefined);
 }
 
 export interface EntryPreview {

@@ -83,7 +83,7 @@ export function FirmPopup({ us, them, sites, gstRates, tdsRates, machines, rentT
       try {
         result = await save(entryId.current, kind, { ...cells, amount: text, date });
       } catch {
-        result = { errors: { _form: 'save_failed' } };
+        result = { errors: { _form: 'save_failed' }, detail: t('problems.unreachable') };
       }
       startTransition(() => {
         if ('id' in result) return setSaved(result);

@@ -1,5 +1,6 @@
 'use server';
 
+import { explainError } from '@/lib/explain-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
@@ -23,10 +24,10 @@ export async function payTax(reason: 'gst_paid' | 'tds_paid' | 'pf_paid', back: 
   try {
     draft = otherMoney({ reason, account, amountPaise: rupeesToPaise(text('amount')), date: text('date'), month: text('month'), reference: text('reference') });
   } catch (error) {
-    return fail((error as Error).message);
+    return fail(await explainError(error as Error));
   }
   const { error } = await db.rpc('app_post_entry', { p_entry: draft });
-  if (error) fail(error.message);
+  if (error) fail(await explainError(error));
   revalidatePath('/', 'layout');
   redirect(page);
 }
