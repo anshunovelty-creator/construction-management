@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { FirmSwitch } from '@/components/firm-switch';
 import { FitTables } from '@/components/fit-tables';
 import { LiveRefresh } from '@/components/live-refresh';
+import { WarmPages } from '@/components/warm-pages';
 import { Icon } from '@/components/icons';
 import { NavLink } from '@/components/nav-link';
 import { NavMenu } from '@/components/nav-menu';
@@ -145,6 +146,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <ViewTransition>{children}</ViewTransition>
         </main>
         <LiveRefresh />
+        <WarmPages hrefs={labourOnly ? ['/labour', '/labour/month', '/labour/supplied']
+          : office ? ['/overview', '/', '/clients', '/bankbook', '/report', '/salary']
+          : ['/overview', '/report', '/stock', '/entries']} />
       </div>
       <FitTables />
     </div>
