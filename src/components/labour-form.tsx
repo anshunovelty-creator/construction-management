@@ -13,6 +13,7 @@ import { Icon } from '@/components/icons';
 import { SearchSelect } from '@/components/search-select';
 import { useSending } from '@/components/sending';
 import { onPhone, useUnsaved } from '@/components/unsaved';
+import { matches } from '@/lib/search';
 
 /** What saving comes back with: when it was saved, or the mistake and the line it is on (from 0). */
 export interface LineState {
@@ -105,8 +106,8 @@ export function LabourForm({ people, action }: { people: Person[]; action: Actio
   const anyHere = people.some((p) => p.here);
   const [all, setAll] = useState(false);
   const [find, setFind] = useState('');
-  const word = find.trim().toLowerCase();
-  const shows = (p: Person, l: number) => (word ? p.name.toLowerCase().includes(word) : all || !anyHere || p.here || Boolean(lines[l]!.mark));
+  const word = find.trim();
+  const shows = (p: Person, l: number) => (word ? matches(word, p.name) :all || !anyHere || p.here || Boolean(lines[l]!.mark));
   const others = anyHere ? people.filter((p, l) => !p.here && !lines[l]!.mark).length : 0;
   const change = (l: number, patch: Partial<LabourLine>) => setLines((all) => all.map((x, i) => (i === l ? { ...x, ...patch } : x)));
   const amounts = people.map((p, l) => pay(p, lines[l]!));

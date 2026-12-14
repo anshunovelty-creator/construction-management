@@ -6,6 +6,7 @@ import { postBetween } from '@/app/(app)/between/actions';
 import { postMoney } from '@/app/(app)/entries/actions';
 import { ReceiveMoney, type PayAccount } from '@/components/receive-money';
 import { showPaise } from '@/lib/money';
+import { matches } from '@/lib/search';
 
 /** A party to pay or a client to receive from, with what they come to in this firm. `left` below zero is extra. */
 export interface ListPerson { id: string; name: string; total: number; done: number; left: number; last: string | null; /** Another of our firms: paid into its own bank or cash, as one entry in both books. */ firm?: boolean }
@@ -31,9 +32,9 @@ export function PayList({ side, firm, people, accounts, account, theirs, today }
   const [open, setOpen] = useState<string | null>(null);
 
   const due = people.filter((p) => p.left > 0);
-  const want = search.trim().toLowerCase();
+  const want = search.trim();
   // A search looks at everyone, so a party with nothing left can still be given an advance.
-  const rows = want ? people.filter((p) => p.name.toLowerCase().includes(want)) : everyone ? people : people.filter((p) => p.left > 0 || p.firm);
+  const rows = want ? people.filter((p) => matches(want, p.name)) :everyone ? people : people.filter((p) => p.left > 0 || p.firm);
   // Kept apart from the rows shown: a party paid in full leaves the list, and its pop-up still says it was saved.
   const chosen = people.find((p) => p.id === open);
   const pay = side === 'party';

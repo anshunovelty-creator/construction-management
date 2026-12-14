@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { Choice } from '@/lib/masters/registry';
+import { searchRank } from '@/lib/search';
 
 /** Long lists draw only the first matches; typing narrows them. */
 // ponytail: a plain filter over every choice, fine for a few thousand; move to a server search if lists outgrow that.
@@ -42,7 +43,8 @@ const CREATE = '\u0000create';
 const norm = (s: string) => s.toLocaleLowerCase('en-IN').normalize('NFKD').replace(/[̀-ͯ]/g, '');
 
 /**
- * A dropdown you can type into: the list narrows to the choices whose name (or group) has every word typed.
+ * A dropdown you can type into: the list narrows to the choices whose name (or group) has every word typed, a slip
+ * or two forgiven (`searchRank`).
  * Arrow keys move, Enter or a tap picks, Escape puts the box back. Works inside forms like a <select>.
  */
 export function SearchSelect(props: SearchSelectProps) {
@@ -69,12 +71,11 @@ export function SearchSelect(props: SearchSelectProps) {
   }, [value, options]);
 
   const choices = useMemo(() => {
-    const words = typed ? norm(text).split(/\s+/).filter(Boolean) : [];
     const all = [...(emptyLabel ? [{ value: '', label: emptyLabel }] : []), ...options];
-    return words.length === 0 ? all : all.filter((o) => {
-      const hay = norm(`${o.label} ${o.group ?? ''}`);
-      return words.every((w) => hay.includes(w));
-    });
+    if (!typed || !text.trim()) return all;
+    // Names as typed first, then those found only with a slip or two.
+    const ranked = all.map((o) => ({ o, rank: searchRank(text, `${o.label} ${o.group ?? ''}`) }));
+    return [0, 1].flatMap((r) => ranked.filter((x) => x.rank === r).map((x) => x.o));
   }, [options, emptyLabel, text, typed]);
   const wanted = typed ? text.trim() : '';
   const canCreate = Boolean(props.onCreate && wanted && !options.some((o) => norm(o.label) === norm(wanted)));
