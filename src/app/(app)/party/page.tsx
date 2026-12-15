@@ -13,6 +13,7 @@ import { partyFigures } from '@/lib/ledger/party';
 import { getEntryForm } from '@/lib/masters/registry';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
+import { loadFailed } from '@/lib/errors';
 import { loadChoices } from '../masters/options';
 import { postPartyEntry, postPartyRows } from '../entries/actions';
 import { loadNames, showDate, todayInIndia } from '../entries/data';
@@ -55,14 +56,19 @@ export default async function PartyPage({ searchParams }: { searchParams: Promis
   const billFields = fieldsOf('vendor-bill', BILL_QUICK);
   const payFields = fieldsOf('pay-vendor', PAY_COLUMNS);
   // The party is looked up alongside its entries rather than before them: one trip to the database, not two.
-  const [{ data: party }, { data }, names, choices] = await Promise.all([
+  const [{ data: party }, { data }, gst, names, choices] = await Promise.all([
     db.from('parties').select('id, name, gst_number').eq('id', id).maybeSingle(),
     db.from('party_rows').select('*').eq('firm_id', firm.id).eq('party_id', id)
       .order('entry_date').order('serial').returns<PartyRow[]>(),
+    db.from('gst_rows').select('entry_id, gst_paise').eq('firm_id', firm.id).eq('party_id', id),
     loadNames(db),
     loadChoices(db, [...billFields, ...payFields], { working, t }),
   ]);
   if (!party) notFound();
+  // Without its GST a bill would show the wrong amount, so a failed read is never shown as no GST.
+  if (gst.error) throw loadFailed(gst.error);
+  const gstOf = new Map(gst.data.map((r) => [r.entry_id as string, Number(r.gst_paise)]));
+  const gstTotal = [...gstOf.values()].reduce((s, x) => s + x, 0);
   // Each bill's TDS, so the bill shows what it came to, the TDS kept back, and what is left to pay the party.
   const { data: tdsRows } = await db.from('bill_tds').select('entry_id, rate_bp, tds_paise')
     .in('entry_id', (data ?? []).filter((r) => r.entry_type === 'vendor_bill').map((r) => r.entry_id));
@@ -177,6 +183,7 @@ export default async function PartyPage({ searchParams }: { searchParams: Promis
                       <th>{t('party.billDate')}</th>
                       <th>{t('party.billNo')}</th>
                       <th className="num">{t('party.billAmount')}</th>
+                      <th className="num">{t('party.gstAmount')}</th>
                       <th className="num">{t('party.tds')}</th>
                       <th className="num">{t('party.toPay')}</th>
                       <th>{t('party.site')}</th>
@@ -190,7 +197,8 @@ export default async function PartyPage({ searchParams }: { searchParams: Promis
                         <td className="num muted">{i + 1}</td>
                         <td className="nowrap">{showDate(r.entry_date)}</td>
                         <td>{r.entry_type === 'opening' ? <strong>{t('party.openingRow')}</strong> : r.reference}</td>
-                        <MoneyCell paise={r.amount + (tdsOf.get(r.entry_id)?.paise ?? 0)} />
+                        <MoneyCell paise={r.amount + (tdsOf.get(r.entry_id)?.paise ?? 0) - (gstOf.get(r.entry_id) ?? 0)} />
+                        <MoneyCell paise={gstOf.get(r.entry_id) ?? 0} />
                         <td className="num">
                           {tdsOf.get(r.entry_id)?.paise ? (
                             <>{showPaise(tdsOf.get(r.entry_id)!.paise)} <span className="muted">({tdsOf.get(r.entry_id)!.rate / 100}%)</span></>
@@ -208,7 +216,7 @@ export default async function PartyPage({ searchParams }: { searchParams: Promis
                   <tfoot>
                     <tr>
                       <td /><td colSpan={2}>{t('party.total')}</td>
-                      <MoneyCell paise={f.total + tdsTotal} /><MoneyCell paise={tdsTotal} /><MoneyCell paise={f.total} strong />
+                      <MoneyCell paise={f.total + tdsTotal - gstTotal} /><MoneyCell paise={gstTotal} /><MoneyCell paise={tdsTotal} /><MoneyCell paise={f.total} strong />
                       <td colSpan={3} />
                     </tr>
                   </tfoot>
