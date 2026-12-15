@@ -52,6 +52,8 @@ export interface LedgerPdfData extends PdfBase {
   rows: PdfRow[];
   empty: string;
   closing: PdfRow;
+  /** Tables after the statement: a person's ledger month by month. */
+  sections?: PdfSection[];
 }
 
 export type PdfData = LedgerPdfData | TablePdfData;

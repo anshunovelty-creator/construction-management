@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { reportPdf } from '@/app/(app)/report/report-pdf';
 import type { SheetData } from '@/app/(app)/report/print-sheet';
 import { drawable } from '@/components/ledger-pdf/document';
+import { monthsTable } from '@/components/ledger-pdf/person';
 import messages from '../messages/en.json';
 
 const t = createTranslator({ locale: 'en', messages }) as never;
@@ -44,4 +45,15 @@ it('puts every section of the printed sheet in the report PDF, each row as wide 
 it('keeps what the PDF font can draw and marks what it cannot', () => {
   expect(drawable('2 × 4.3 m² · ₹1,20,000 − ½ ’ok’ – 5:10 pm')).toBe('2 × 4.3 m² · ₹1,20,000 − ½ ’ok’ – 5:10 pm');
   expect(drawable('काम done ✓ → gate')).toBe('? done ? to gate');
+});
+
+it('adds the month-by-month ledger only where it opens and closes on the statement', () => {
+  const month = (m: string, before: number, balance: number) => ({ month: m, days: 20, otHours: 0, salary: 500_00, advance: 0, deduction: 0, opening: 0, before, paid: 0, balance });
+  const ledger = [month('2026-10', 0, 500_00), month('2026-11', 500_00, 1_000_00)];
+  const statement = { opening: 0, lines: [], earned: 1_000_00, taken: 0, closing: 1_000_00 };
+  const [table] = monthsTable(ledger, statement, '2026-10-01', '2026-11-30', t);
+  if (!table || 'text' in table) throw new Error('no table');
+  expect(table.rows.map((r) => r.cells.length)).toEqual([table.head.length, table.head.length]);
+  expect(monthsTable(ledger, { ...statement, opening: 500_00 }, '2026-10-05', '2026-11-30', t)).toEqual([]);
+  expect(monthsTable(ledger, { ...statement, closing: 500_00 }, '2026-10-01', '2026-10-31', t)).toEqual([]);
 });

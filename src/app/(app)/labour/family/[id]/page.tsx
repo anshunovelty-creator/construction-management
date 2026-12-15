@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { AutoForm } from '@/components/auto-form';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { LedgerToShare } from '@/components/ledger-to-share';
-import { personPdf } from '@/components/ledger-pdf/person';
+import { monthsTable, personPdf } from '@/components/ledger-pdf/person';
 import { askedDates, cutsMonth, familyBetween, familyStatement } from '@/lib/ledger/person-statement';
 import { PayPeople } from '@/components/pay-people';
 import { requireProfile } from '@/lib/auth';
@@ -55,12 +55,14 @@ export default async function FamilyPage({ params, searchParams }: {
   const first = [...money.map((m) => m.money_date), `${ledger[0]?.month ?? month}-01`].sort()[0]!;
   const dates = askedDates(range, first, today);
   const shown = dates && !dates.error ? dates : null;
+  const statement = shown ? familyBetween(family, shown.from, shown.to) : familyStatement(family, month, month);
   const pdf = {
-    ...personPdf(shown ? familyBetween(family, shown.from, shown.to) : familyStatement(family, month, month), {
+    ...personPdf(statement, {
       t, firm: firm?.name ?? null, name: familyName, from: shown?.from ?? `${month}-01`, to: shown?.to ?? monthEnd, today,
       details: [single ? head.skill : members.map((m) => m.name).join(', '), head.phone].filter(Boolean),
     }),
     lines: shown && cutsMonth(shown.from, shown.to) ? [t('pdf.dates.rule')] : [],
+    sections: shown ? monthsTable(ledger, statement, shown.from, shown.to, t) : [],
   };
   const moneySum = (kind: string) => money.filter((l) => l.kind === kind).reduce((s, l) => s + Number(l.amount_paise), 0);
 

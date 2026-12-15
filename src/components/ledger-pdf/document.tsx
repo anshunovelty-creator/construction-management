@@ -178,11 +178,15 @@ export function LedgerDocument({ data }: { data: LedgerPdfData }) {
     <Document {...about(data)}>
       <Page size="A4" style={s.page}>
         <Heading data={data} />
-        <Row row={head} w={w} style={s.th} fixed />
-        {data.opening && <Row row={data.opening} w={w} style={s.row} bold />}
-        {data.rows.length === 0 && <Text style={[s.td, s.muted, s.row]}>{data.empty}</Text>}
-        {data.rows.map((row, i) => <Row key={i} row={row} w={w} style={s.row} />)}
-        <Row row={data.closing} w={w} style={s.total} bold />
+        {/* Its own block, so its column heads do not repeat over the sections after it. */}
+        <View>
+          <Row row={head} w={w} style={s.th} fixed />
+          {data.opening && <Row row={data.opening} w={w} style={s.row} bold />}
+          {data.rows.length === 0 && <Text style={[s.td, s.muted, s.row]}>{data.empty}</Text>}
+          {data.rows.map((row, i) => <Row key={i} row={row} w={w} style={s.row} />)}
+          <Row row={data.closing} w={w} style={s.total} bold />
+        </View>
+        {data.sections?.map((section, i) => <Section key={i} section={section} />)}
         <Ending data={data} />
       </Page>
     </Document>

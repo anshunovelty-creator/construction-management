@@ -7,7 +7,7 @@ import { PayPeople } from '@/components/pay-people';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { LedgerShare } from '@/components/ledger-share';
 import { LedgerToShare } from '@/components/ledger-to-share';
-import { personPdf } from '@/components/ledger-pdf/person';
+import { monthsTable, personPdf } from '@/components/ledger-pdf/person';
 import { askedDates, cutsMonth, salaryStatement, skillBetween } from '@/lib/ledger/person-statement';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
@@ -72,8 +72,8 @@ export default async function SalarySlipPage({
   // The statement for the shared PDF, closing on the slip's own figure, or for the dates asked for.
   const firmName = working?.firm.name ?? null;
   const netWords = rupeesInWords(Math.max(figures.net, 0));
-  const statement = shown === period ? salaryStatement : skillBetween;
-  const pdf = { ...personPdf(statement({ ...person.person, money: person.money }, shown.from, shown.to), {
+  const statement = (shown === period ? salaryStatement : skillBetween)({ ...person.person, money: person.money }, shown.from, shown.to);
+  const pdf = { ...personPdf(statement, {
     t, firm: firmName, name: person.name, from: shown.from, to: shown.to, today, salary: true,
     details: [
       t(`options.worker_kind.${person.kind}`),
@@ -87,6 +87,7 @@ export default async function SalarySlipPage({
     slip && `${t('salary.net')}: ${[showPaise(net), rupeesInWords(Math.max(net, 0))].filter(Boolean).join(' · ')}`,
     !staff && cutsMonth(shown.from, shown.to) && t('pdf.dates.rule'),
   ].filter((line): line is string => Boolean(line)),
+  sections: monthsTable(ledger, statement, shown.from, shown.to, t),
   signs: slip ? [{ role: t('salary.signWorker') }, { role: t('salary.signOffice') }] : undefined,
   };
   const fileName = `${t('pdf.ledgerOf', { name: person.name })} ${shown.from} to ${shown.to}`;
