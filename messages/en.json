@@ -2519,6 +2519,16 @@
     "closingExtra": "{name} has been paid {amount} extra by {firm}.",
     "closingToPayNoFirm": "{name} is still to be paid {amount}.",
     "closingExtraNoFirm": "{name} has been paid {amount} extra.",
+    "dates": {
+      "title": "Ledger to share",
+      "rule": "What is typed for a whole month (days, OT, salary) counts on the 1st of that month. Money given counts on its own date.",
+      "monthShown": "Month shown",
+      "errors": {
+        "dates": "That is not a real date. Pick From and To again.",
+        "order": "From is after To. Pick an earlier From or a later To.",
+        "future": "To can be today at the latest."
+      }
+    },
     "lines": {
       "salary": "Salary",
       "salaryFor": "Salary for {from} to {to}",

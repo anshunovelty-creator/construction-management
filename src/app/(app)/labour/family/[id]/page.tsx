@@ -3,9 +3,9 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { AutoForm } from '@/components/auto-form';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
-import { LedgerShare } from '@/components/ledger-share';
+import { LedgerToShare } from '@/components/ledger-to-share';
 import { personPdf } from '@/components/ledger-pdf/person';
-import { familyStatement } from '@/lib/ledger/person-statement';
+import { askedDates, cutsMonth, familyBetween, familyStatement } from '@/lib/ledger/person-statement';
 import { PayPeople } from '@/components/pay-people';
 import { requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
@@ -27,11 +27,11 @@ import { canRemoveLine } from '@/lib/lines';
  */
 export default async function FamilyPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ month?: string; error?: string }>;
+  searchParams: Promise<{ month?: string; from?: string; to?: string; error?: string }>;
 }) {
   const profile = await requireProfile('owner', 'office', 'labour');
   const t = await getTranslations();
-  const [{ id }, { month: asked, error }] = await Promise.all([params, searchParams]);
+  const [{ id }, { month: asked, error, ...range }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const db = await createClient();
   // The family, the firm that runs Labour payment (named on the shared PDF) and the banks it can be paid from load together.
@@ -49,13 +49,19 @@ export default async function FamilyPage({ params, searchParams }: {
   const { grid, month: thisMonth, left } = familyGrid(family, month);
   const single = members.length === 1;
   const sum = (key: 'salary' | 'addition' | 'deduction' | 'advance' | 'paid') => ledger.reduce((s, m) => s + m[key], 0);
-  // The month shown, as a statement for the shared PDF, closing on the family's ledger.
+  // The ledger to share: the dates asked for (?from=, ?to=, apart from ?month=), else the month shown. Both close on the family's ledger.
   const monthEnd = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
   const familyName = single ? head.name : t('labour.familyOf', { name: head.name });
-  const pdf = personPdf(familyStatement(family, month, month), {
-    t, firm: firm?.name ?? null, name: familyName, from: `${month}-01`, to: monthEnd, today,
-    details: [single ? head.skill : members.map((m) => m.name).join(', '), head.phone].filter(Boolean),
-  });
+  const first = [...money.map((m) => m.money_date), `${ledger[0]?.month ?? month}-01`].sort()[0]!;
+  const dates = askedDates(range, first, today);
+  const shown = dates && !dates.error ? dates : null;
+  const pdf = {
+    ...personPdf(shown ? familyBetween(family, shown.from, shown.to) : familyStatement(family, month, month), {
+      t, firm: firm?.name ?? null, name: familyName, from: shown?.from ?? `${month}-01`, to: shown?.to ?? monthEnd, today,
+      details: [single ? head.skill : members.map((m) => m.name).join(', '), head.phone].filter(Boolean),
+    }),
+    lines: shown && cutsMonth(shown.from, shown.to) ? [t('pdf.dates.rule')] : [],
+  };
   const moneySum = (kind: string) => money.filter((l) => l.kind === kind).reduce((s, l) => s + Number(l.amount_paise), 0);
 
   return (
@@ -68,12 +74,13 @@ export default async function FamilyPage({ params, searchParams }: {
           <Link href={`/labour/family/${head.id}/members`} className="btn">{t('labour.manageMembers')}</Link>
           <Link href={`/labour/family/${head.id}/opening`} className="btn ghost">{t(opening ? 'labour.opening.change' : 'labour.opening.button')}</Link>
           <Link href={`/labour/${head.id}/edit`} className="btn ghost">{t('labour.change')}</Link>
-          <LedgerShare data={pdf} fileName={`${t('pdf.ledgerOf', { name: familyName })} ${showMonth(month)}`} />
+          <a href="#ledger-dates" className="btn ghost">{t('pdf.dates.title')}</a>
         </>}
         bar={<>
           <AutoForm action={`/labour/family/${head.id}`} className="date-filter no-print">
             <label className="muted cph-figure-label" htmlFor="family-month-pick">{t('labour.month')}</label>
             <input key={month} id="family-month-pick" type="month" name="month" defaultValue={month} max={today.slice(0, 7)} required />
+            {dates && <><input type="hidden" name="from" value={dates.from} /><input type="hidden" name="to" value={dates.to} /></>}
           </AutoForm>
           <span className="cph-figure minor"><span className="cph-figure-label">{t('labour.earned')}</span> <b data-cph-to="earned">{showPaise(sum('salary') + sum('addition'))}</b></span>
           <span className="cph-figure minor"><span className="cph-figure-label">{t('labour.cuts')}</span> <b data-cph-to="cuts">{showPaise(sum('deduction') + sum('advance'))}</b></span>
@@ -99,6 +106,9 @@ export default async function FamilyPage({ params, searchParams }: {
         </div>
       </CollapsiblePageHeader>
       {error && <p className="banner bad">{t.has(`labour.errors.${error}`) ? t(`labour.errors.${error}`) : error}</p>}
+
+      <LedgerToShare t={t} path={`/labour/family/${head.id}`} names={{ from: 'from', to: 'to' }} keep={{ month }} dates={dates} first={first} today={today}
+        pdf={pdf} fileName={`${t('pdf.ledgerOf', { name: familyName })} ${shown ? `${shown.from} to ${shown.to}` : showMonth(month)}`} />
 
       <div className="toolbar">
         <h2>{showMonth(month)}</h2>
@@ -187,7 +197,7 @@ export default async function FamilyPage({ params, searchParams }: {
               {ledger.map((m) => (
                 <tr key={m.month} className={m.balance < 0 ? 'extra-month' : undefined}>
                   <td className="particulars">
-                    <Link href={`/labour/family/${head.id}?month=${m.month}`} className="underline">{showMonth(m.month)}</Link>
+                    <Link href={`/labour/family/${head.id}?month=${m.month}${dates ? `&from=${dates.from}&to=${dates.to}` : ''}`} className="underline">{showMonth(m.month)}</Link>
                     {m.opening !== 0 && <span className="ledger-note">{t(m.opening < 0 ? 'labour.opening.inLedgerExtra' : 'labour.opening.inLedgerPay', { amount: showPaise(Math.abs(m.opening)) })}</span>}
                     {m.deduction !== 0 && <span className="ledger-note">{t('labour.withDeductions', { amount: showPaise(m.deduction) })}</span>}
                     {m.addition !== 0 && <span className="ledger-note">{t('labour.otherAdded', { amount: showPaise(m.addition) })}</span>}

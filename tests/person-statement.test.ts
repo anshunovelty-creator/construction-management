@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { familyLedger } from '@/lib/labour';
-import { familyStatement, salaryStatement, type PersonStatement } from '@/lib/ledger/person-statement';
+import { askedDates, cutsMonth, familyBetween, familyStatement, salaryStatement, type PersonStatement } from '@/lib/ledger/person-statement';
 import { salaryLedger, salaryRow, type SalaryPerson } from '@/lib/wages';
 
 /** Every statement adds up: opening + earned − taken = closing, line by line, and a round off is under ₹1. */
@@ -110,4 +110,84 @@ it('closes a family statement on its ledger: members\' months, the typed advance
 
   const empty = familyStatement(family, '2027-01', '2027-01');
   expect(empty).toMatchObject({ opening: nov.closing, lines: [], closing: nov.closing });
+});
+
+/** A family typed from October to December, its opening counted from November, money on real dates, and a last round off. */
+function datedFamily() {
+  const month = (m: string, days: number, advance = 0) => ({ month: `${m}-01`, present_days: days, ot_hours: 0, advance_paise: advance, deduction_paise: 0, addition_paise: 0, paid_paise: 0 });
+  const members = [
+    { name: 'Ramesh', rates: [{ from_month: '2026-10-01', rate_paise: 60_000 }], months: [month('2026-10', 25), month('2026-11', 26, 200_000), month('2026-12', 10)] },
+    { name: 'Sita', rates: [{ from_month: '2026-10-01', rate_paise: 45_000 }], months: [month('2026-11', 20)] },
+  ];
+  const money = [
+    { money_date: '2026-10-20', kind: 'payment' as const, amount_paise: 1_000_000 },
+    { money_date: '2026-11-07', kind: 'payment' as const, amount_paise: 1_500_000 },
+    { money_date: '2026-11-20', kind: 'advance' as const, amount_paise: 300_000 },
+    // Leaves 50 paise, which the ledger counts as nothing left: rounded off at December's end.
+    { money_date: '2026-12-10', kind: 'payment' as const, amount_paise: 0 },
+  ];
+  const opening = { month: '2026-11-01', amount_paise: -30_000 };
+  const left = familyLedger(members, money.slice(0, 3), opening).at(-1)!.balance;
+  money[3]!.amount_paise = left - 50;
+  return { members, money, opening, ledger: familyLedger(members, money, opening) };
+}
+
+it('cuts a family statement to dates: whole months as before, a typed month on its 1st, money on its own date', () => {
+  const family = datedFamily();
+  const closing = family.ledger.at(-1)!.balance;
+  expect(closing).toBe(0);
+  // Whole months, one or several, are exactly the month's statement.
+  for (const [from, to, a, b] of [['2026-11-01', '2026-11-30', '2026-11', '2026-11'], ['2026-10-01', '2026-11-30', '2026-10', '2026-11'], ['2026-12-01', '2026-12-31', '2026-12', '2026-12']] as const) {
+    expect(familyBetween(family, from, to)).toEqual(familyStatement(family, a, b));
+  }
+  const nov = familyStatement(family, '2026-11', '2026-11');
+
+  // Starting mid-month: that month's salary and typed advance are in the opening.
+  const late = familyBetween(family, '2026-11-10', '2026-11-30');
+  addsUp(late);
+  expect(late.lines.map((l) => [l.date, l.kind])).toEqual([['2026-11-20', 'advance']]);
+  expect(late.closing).toBe(nov.closing);
+
+  // Ending mid-month: the whole month's salary is in it.
+  const early = familyBetween(family, '2026-11-01', '2026-11-10');
+  addsUp(early);
+  expect(early.opening).toBe(nov.opening);
+  expect(early.lines.map((l) => l.kind)).toEqual(['salary', 'advance', 'salary', 'payment']);
+
+  // One after the other, they chain; so do ranges across months.
+  expect(late.opening).toBe(familyBetween(family, '2026-11-01', '2026-11-09').closing);
+  const days = ['2026-10-15', '2026-11-07', '2026-11-25', '2026-12-09', '2026-12-10', '2026-12-15'];
+  for (let i = 1; i < days.length; i += 1) {
+    const next = new Date(Date.parse(days[i - 1]!) + 86_400_000).toISOString().slice(0, 10);
+    const range = familyBetween(family, next, days[i]!);
+    addsUp(range);
+    expect(range.opening).toBe(familyBetween(family, '2026-10-01', days[i - 1]!).closing);
+  }
+
+  // All transactions up to today closes on the page's balance: the last round off, dated the month's end, is not lost.
+  const all = familyBetween(family, '2026-10-01', '2026-12-15');
+  addsUp(all);
+  expect(all.closing).toBe(closing);
+  expect(all.lines.at(-1)).toMatchObject({ kind: 'round_off', date: '2026-12-15', taken: 50 });
+  expect(all.lines.find((l) => l.kind === 'opening')).toMatchObject({ date: '2026-11-01', taken: 30_000 });
+  // Once rounded, the days after it open on nothing left.
+  expect(familyBetween(family, '2026-12-11', '2026-12-15')).toEqual({ opening: 0, lines: [], earned: 0, taken: 0, closing: 0 });
+
+  // Nothing in the range, and before anything at all.
+  expect(familyBetween(family, '2026-11-21', '2026-11-30')).toEqual({ opening: nov.closing, lines: [], earned: 0, taken: 0, closing: nov.closing });
+  expect(familyBetween(family, '2026-01-01', '2026-01-31')).toEqual({ opening: 0, lines: [], earned: 0, taken: 0, closing: 0 });
+});
+
+it('reads the dates asked for, and says what is wrong with them', () => {
+  const ask = (from?: string, to?: string) => askedDates({ from, to }, '2026-10-01', '2026-12-15');
+  expect(ask()).toBeNull();
+  expect(ask('', '')).toBeNull();
+  expect(ask('2026-11-10', '2026-11-20')).toEqual({ from: '2026-11-10', to: '2026-11-20' });
+  expect(ask('2026-11-10')).toEqual({ from: '2026-11-10', to: '2026-12-15' });
+  expect(ask('', '2026-11-20')).toEqual({ from: '2026-10-01', to: '2026-11-20' });
+  expect(ask('2026-11-20', '2026-11-10')?.error).toBe('order');
+  expect(ask('2026-11-20', '2026-12-16')?.error).toBe('future');
+  expect(ask('2026-02-30', '2026-11-10')?.error).toBe('dates');
+  expect(ask('nonsense', '2026-11-10')?.error).toBe('dates');
+  expect([cutsMonth('2026-11-01', '2026-11-30'), cutsMonth('2026-11-02', '2026-11-30'), cutsMonth('2026-11-01', '2026-12-15')]).toEqual([false, true, true]);
 });

@@ -1142,6 +1142,9 @@ table.skill-sheet tr { scroll-margin-top: 80px; }
 .ledger-filters select, .ledger-filters input, .ledger-filters .btn { min-height: 44px; }
 table.statement td.particulars { white-space: normal; min-width: 18rem; max-width: 34rem; }
 table.statement tfoot td { border-top: 2px solid var(--rule-strong); font-weight: 700; }
+/* Ledger to share (src/components/ledger-to-share.tsx): the dates, what they come to, and the share buttons. */
+.ledger-dates { margin-bottom: 22px; }
+.ledger-dates > .filters, .ledger-dates > .ledger-filters { margin-bottom: 12px; }
 /* The statement itself, like a bank's: heading, the period's figures, then the transactions. The only part printed. */
 .paper-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 24px; margin-bottom: 14px; }
 .paper-head h2 { margin: 2px 0 4px; }
