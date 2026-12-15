@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { familyLedger } from '@/lib/labour';
-import { askedDates, cutsMonth, familyBetween, familyStatement, salaryStatement, type PersonStatement } from '@/lib/ledger/person-statement';
+import { askedDates, cutsMonth, familyBetween, familyStatement, salaryStatement, skillBetween, type PersonStatement } from '@/lib/ledger/person-statement';
 import { salaryLedger, salaryRow, type SalaryPerson } from '@/lib/wages';
 
 /** Every statement adds up: opening + earned − taken = closing, line by line, and a round off is under ₹1. */
@@ -190,4 +190,52 @@ it('reads the dates asked for, and says what is wrong with them', () => {
   expect(ask('2026-02-30', '2026-11-10')?.error).toBe('dates');
   expect(ask('nonsense', '2026-11-10')?.error).toBe('dates');
   expect([cutsMonth('2026-11-01', '2026-11-30'), cutsMonth('2026-11-02', '2026-11-30'), cutsMonth('2026-11-01', '2026-12-15')]).toEqual([false, true, true]);
+});
+
+it('cuts a Skill statement to dates by the same rule, PF and opening included, closing on the page', () => {
+  const worker: SalaryPerson = {
+    kind: 'worker', ratePaise: 99_999, from: '2026-10-01', to: '2026-12-31', pfRates: [],
+    pf: [{ from_month: '2026-11-01', cut: true, amount_paise: 50_000 }],
+    months: [
+      { month: '2026-10-01', days: 20, ot_hours: 0, day_pay_paise: 60_000, salary_paise: 1_200_000 },
+      { month: '2026-11-01', days: 25, ot_hours: 4, day_pay_paise: 60_000, salary_paise: 1_530_000 },
+      { month: '2026-12-01', days: 5, ot_hours: 0, day_pay_paise: 60_000, salary_paise: 300_000 },
+    ],
+    money: [
+      { money_date: '2026-10-25', kind: 'payment', amount_paise: 1_199_950 }, // 50 paise over: rounded off in October
+      { money_date: '2026-11-12', kind: 'advance', amount_paise: 400_000 },
+      { money_date: '2026-11-28', kind: 'payment', amount_paise: 700_000 },
+      { money_date: '2026-12-05', kind: 'deduction', amount_paise: 20_000 },
+    ],
+    opening: { month: '2026-11-01', amount_paise: 80_000 },
+  };
+  const ledger = salaryLedger(worker);
+  // A whole month is exactly the month's statement.
+  for (const m of ledger) {
+    const [from, to] = [`${m.month}-01`, m.month === '2026-11' ? '2026-11-30' : `${m.month}-31`];
+    expect(skillBetween(worker, from, to)).toEqual(salaryStatement(worker, from, to));
+  }
+
+  const early = skillBetween(worker, '2026-11-01', '2026-11-15');
+  addsUp(early);
+  expect(early.opening).toBe(80_000); // the opening counts from November
+  expect(early.lines.map((l) => [l.kind, l.earned - l.taken])).toEqual([['salary', 1_530_000], ['pf', -50_000], ['advance', -400_000]]);
+  const late = skillBetween(worker, '2026-11-16', '2026-11-30');
+  addsUp(late);
+  expect(late.opening).toBe(early.closing);
+  expect(late.lines.map((l) => l.kind)).toEqual(['payment']);
+  expect(late.closing).toBe(ledger[1]!.balance);
+
+  // Across months, the opening inside the range is a line of its own.
+  const across = skillBetween(worker, '2026-10-26', '2026-12-04');
+  addsUp(across);
+  expect(across.opening).toBe(skillBetween(worker, '2026-10-01', '2026-10-25').closing);
+  expect(across.lines.map((l) => l.kind)).toEqual(['opening', 'salary', 'pf', 'advance', 'payment', 'salary', 'pf']);
+  expect(skillBetween(worker, '2026-12-05', '2026-12-15').opening).toBe(across.closing);
+
+  // All transactions up to today: what the page shows as left.
+  const all = skillBetween(worker, '2026-10-01', '2026-12-15');
+  addsUp(all);
+  expect(all.closing).toBe(salaryRow(worker, '2026-12-01', '2026-12-31').balance);
+  expect(JSON.stringify(all)).not.toContain('99999');
 });

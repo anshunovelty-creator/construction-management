@@ -1,6 +1,6 @@
 import { labourLedger, type LabourMoney, type LabourMonth, type LabourOpening, type LabourRate, type LedgerMonth } from '@/lib/labour';
 import type { Paise } from '@/lib/money';
-import { monthParts, pfRate, pfTyped, salaryFigures, salaryPeriod, salaryRow, type SalaryPerson } from '@/lib/wages';
+import { monthParts, pfRate, pfTyped, salaryFigures, salaryLedger, salaryPeriod, salaryRow, type SalaryPerson } from '@/lib/wages';
 
 /**
  * One line of a worker's, staff member's or labour family's statement, for the shared PDF. `earned` adds to what we
@@ -144,6 +144,19 @@ function between(s: PersonStatement, from: string, to: string): PersonStatement 
 /** A labour family's statement for from–to dates; whole months give what familyStatement gives. */
 export const familyBetween = (family: Parameters<typeof familyStatement>[0], from: string, to: string): PersonStatement =>
   between(familyStatement(family, '0', '9'), from, to);
+
+/**
+ * A Skill worker's statement for from–to dates, built from their months as the ledger carries them; a whole month gives
+ * what salaryStatement gives. Not for staff: their fixed salary is shared by day, and salaryStatement does that.
+ */
+export function skillBetween(p: SalaryPerson & { money: Money[] }, from: string, to: string): PersonStatement {
+  return between(settle(0, salaryLedger(p).map((m) => {
+    const { from: start, to: end } = salaryPeriod({ month: m.month }, to);
+    const lines = salaryStatement(p, start, end).lines.filter((l) => l.kind !== 'round_off');
+    if (m.opening) lines.unshift({ date: start, kind: 'opening', earned: Math.max(m.opening, 0), taken: Math.max(-m.opening, 0), balance: 0 });
+    return { lines, close: m.balance, date: end };
+  })), from, to);
+}
 
 /** The dates a ledger is asked for: none (null), from–to (an empty From is the first entry, an empty To today), or what is wrong with them. */
 export function askedDates(q: { from?: string; to?: string }, first: string, today: string): { from: string; to: string; error?: 'dates' | 'order' | 'future' } | null {

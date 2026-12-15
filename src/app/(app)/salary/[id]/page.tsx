@@ -6,8 +6,9 @@ import { RupeesInput } from '@/components/form';
 import { PayPeople } from '@/components/pay-people';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { LedgerShare } from '@/components/ledger-share';
+import { LedgerToShare } from '@/components/ledger-to-share';
 import { personPdf } from '@/components/ledger-pdf/person';
-import { salaryStatement } from '@/lib/ledger/person-statement';
+import { askedDates, cutsMonth, salaryStatement, skillBetween } from '@/lib/ledger/person-statement';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
@@ -34,7 +35,7 @@ export default async function SalarySlipPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ month?: string; from?: string; to?: string; error?: string; current?: string }>;
+  searchParams: Promise<{ month?: string; from?: string; to?: string; error?: string; current?: string; ledger_from?: string; ledger_to?: string }>;
 }) {
   const profile = await requireProfile('owner', 'office');
   const { id } = await params;
@@ -60,11 +61,20 @@ export default async function SalarySlipPage({
   const pfMonth = period.from.slice(0, 7);
   // The PF box: what each month cuts from the month shown on (an old month shows what the rate cut).
   const pfBox = pfMonthly(person.person, pfMonth);
-  // The period's statement for the shared PDF, closing on the slip's own figure.
+  // A Skill worker's ledger can be shared for any dates (?ledger_from=, ?ledger_to=); all else here stays by the month.
+  const first = [...person.money.map((m) => m.money_date), ...ledger.slice(0, 1).map((m) => `${m.month}-01`)].sort()[0] ?? today;
+  const dates = staff ? null : askedDates({ from: asked.ledger_from, to: asked.ledger_to }, first, today);
+  const keepDates: Record<string, string> = dates ? { ledger_from: dates.from, ledger_to: dates.to } : {};
+  const shown = dates && !dates.error ? dates : period;
+  // The slip's net and signatures are for a staff member's period or a worker's whole month (this month: up to today), never part of one or several.
+  const slip = staff || (shown.from === `${shown.to.slice(0, 7)}-01` && (!cutsMonth(shown.from, shown.to) || shown.to === today));
+  const net = shown === period ? figures.net : salaryRow(person.person, shown.from, shown.to).net;
+  // The statement for the shared PDF, closing on the slip's own figure, or for the dates asked for.
   const firmName = working?.firm.name ?? null;
   const netWords = rupeesInWords(Math.max(figures.net, 0));
-  const pdf = { ...personPdf(salaryStatement({ ...person.person, money: person.money }, period.from, period.to), {
-    t, firm: firmName, name: person.name, from: period.from, to: period.to, today, salary: true,
+  const statement = shown === period ? salaryStatement : skillBetween;
+  const pdf = { ...personPdf(statement({ ...person.person, money: person.money }, shown.from, shown.to), {
+    t, firm: firmName, name: person.name, from: shown.from, to: shown.to, today, salary: true,
     details: [
       t(`options.worker_kind.${person.kind}`),
       // A worker's rate is the daily report's price, not their pay: never on anything they are given.
@@ -73,9 +83,13 @@ export default async function SalarySlipPage({
     ].filter(Boolean),
   }),
   // What the slip has besides: the net salary, in words too, and where both sign.
-  lines: [`${t('salary.net')}: ${showPaise(figures.net)}${netWords && ` · ${netWords}`}`],
-  signs: [{ role: t('salary.signWorker') }, { role: t('salary.signOffice') }],
+  lines: [
+    slip && `${t('salary.net')}: ${[showPaise(net), rupeesInWords(Math.max(net, 0))].filter(Boolean).join(' · ')}`,
+    !staff && cutsMonth(shown.from, shown.to) && t('pdf.dates.rule'),
+  ].filter((line): line is string => Boolean(line)),
+  signs: slip ? [{ role: t('salary.signWorker') }, { role: t('salary.signOffice') }] : undefined,
   };
+  const fileName = `${t('pdf.ledgerOf', { name: person.name })} ${shown.from} to ${shown.to}`;
 
   return (
     <>
@@ -97,7 +111,7 @@ export default async function SalarySlipPage({
           {working && (working.firm.runs_labour || !person.is_operator) && <a href="#money" className="btn">{t('quick.pay')}</a>}
         </>}
       >
-        <PeriodBar path={`/salary/${id}`} period={period} today={today} t={t} monthOnly={!staff} current={staff ? current : undefined} />
+        <PeriodBar path={`/salary/${id}`} period={period} today={today} t={t} monthOnly={!staff} current={staff ? current : undefined} keep={keepDates} />
         {/* The period's sums as cards, as on a labour family's page (owner asked 2026-12-07); the same figures as the slip. */}
         <div className="calc" aria-label={t('party.summary')}>
           {figures.before !== 0 && <>
@@ -119,6 +133,11 @@ export default async function SalarySlipPage({
         </div>
       </CollapsiblePageHeader>
       {asked.error && <p className="banner bad">{t.has(`labour.errors.${asked.error}`) ? t(`labour.errors.${asked.error}`) : asked.error}</p>}
+
+      {!staff && (
+        <LedgerToShare t={t} path={`/salary/${id}`} names={{ from: 'ledger_from', to: 'ledger_to' }} keep={{ month: period.month! }} dates={dates} first={first} today={today}
+          pdf={pdf} fileName={fileName} />
+      )}
 
       <h2 id="money">{t('salary.moneyTitle', { name: person.name })}</h2>
       <p className="muted no-print">{t('salary.moneyLede')}</p>
@@ -196,7 +215,7 @@ export default async function SalarySlipPage({
           <div className="slip-period">
             <p className="muted">{t('salary.periodLabel')}</p>
             <p><strong>{showDate(period.from)} – {showDate(period.to)}</strong></p>
-            <LedgerShare data={pdf} fileName={`${t('pdf.ledgerOf', { name: person.name })} ${period.from} to ${period.to}`} />
+            {staff && <LedgerShare data={pdf} fileName={fileName} />}
           </div>
         </header>
 

@@ -10,10 +10,11 @@ export const periodQuery = (p: { from: string; to: string; month?: string }, thi
   (p.month ? `month=${p.month}` : `from=${p.from}&to=${p.to}`) + (thisMonth ? '&current=1' : '');
 
 /** Pick the salary period: this month, last month, any month, or (not for workers, typed by the month) any from–to dates. A pick opens straight away. */
-export function PeriodBar({ path, period, today, t, monthOnly = false, current }: { path: string; period: { from: string; to: string; month?: string }; today: string; t: T; monthOnly?: boolean; current?: boolean }) {
+export function PeriodBar({ path, period, today, t, monthOnly = false, current, keep: extra = {} }: { path: string; period: { from: string; to: string; month?: string }; today: string; t: T; monthOnly?: boolean; current?: boolean; /** Anything else the address must keep. */ keep?: Record<string, string> }) {
   const thisMonth = today.slice(0, 7);
-  const keep = current ? '&current=1' : '';
-  const hidden = current && <input type="hidden" name="current" value="1" />;
+  const kept = Object.entries({ ...(current && { current: '1' }), ...extra });
+  const keep = kept.map(([name, value]) => `&${name}=${value}`).join('');
+  const hidden = kept.map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />);
   return (
     <div className="card report-bar salary-bar no-print">
       <nav className="filters" aria-label={t('salary.period')}>
