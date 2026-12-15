@@ -103,5 +103,8 @@ export function LedgerDocument({ data }: { data: LedgerPdfData }) {
   );
 }
 
+/** Both fonts, ahead of the first PDF. */
+export const loadFonts = () => Promise.all([400, 700].map((fontWeight) => Font.load({ fontFamily: 'Noto Sans', fontWeight })));
+
 /** The ledger as a PDF file in memory. */
 export const makePdf = (data: LedgerPdfData): Promise<Blob> => pdf(<LedgerDocument data={data} />).toBlob();

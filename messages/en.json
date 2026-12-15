@@ -2504,6 +2504,7 @@
     "download": "Download PDF",
     "making": "Making PDF…",
     "shareNow": "Share PDF now",
+    "tapAgain": "The PDF is ready. Tap Share PDF now to send it.",
     "saved": "PDF saved to Downloads. Open WhatsApp, pick the person and attach it.",
     "failed": "The PDF could not be made. Please try again.",
     "page": "Page {page} of {pages}",

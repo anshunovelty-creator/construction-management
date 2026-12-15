@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/icons';
 
@@ -47,6 +47,8 @@ const named = (e: unknown, name: string) => e instanceof DOMException && e.name 
  * Share ledger and Download PDF. The PDF is made in the browser when asked for and never kept anywhere: Share opens
  * the phone's share sheet with the file (the person picks WhatsApp and whom to send it to); where files cannot be
  * shared (most computers), it is downloaded to attach by hand. Cancelling the share sheet says nothing.
+ * The PDF maker (about half a MB, kept on the phone after the first time) loads a second after the page opens: loaded on
+ * the tap, a weak signal outlasted the few seconds a tap counts for, and the share sheet was refused (2026-12-15).
  */
 export function LedgerShare({ data, fileName }: { data: LedgerPdfData; fileName: string }) {
   const t = useTranslations('pdf');
@@ -54,6 +56,12 @@ export function LedgerShare({ data, fileName }: { data: LedgerPdfData; fileName:
   const [note, setNote] = useState('');
   // A PDF made but not yet shared, when making it took longer than the phone lets a tap count for.
   const [ready, setReady] = useState<{ file: File; data: LedgerPdfData } | null>(null);
+
+  useEffect(() => {
+    // Not loaded (no internet, say): the tap loads it again.
+    const timer = setTimeout(() => { import('./ledger-pdf/document').then((m) => m.loadFonts()).catch(() => {}); }, 1000);
+    return () => clearTimeout(timer);
+  }, []);
 
   const make = async () => {
     const { makePdf } = await import('./ledger-pdf/document');
@@ -76,8 +84,10 @@ export function LedgerShare({ data, fileName }: { data: LedgerPdfData; fileName:
       await navigator.share({ files: [file], title: file.name.replace(/\.pdf$/, '') });
     } catch (e) {
       if (named(e, 'AbortError')) return;
-      if (file && named(e, 'NotAllowedError')) setReady({ file, data });
-      else if (file) {
+      if (file && named(e, 'NotAllowedError')) {
+        setReady({ file, data });
+        setNote(t('tapAgain'));
+      } else if (file) {
         download(file);
         setNote(t('saved'));
       } else setNote(t('failed'));
