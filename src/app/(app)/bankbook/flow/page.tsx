@@ -2,12 +2,12 @@ import { loadFailed } from '@/lib/errors';
 import { ListLink as Link } from '@/components/list-link';
 import { getTranslations } from 'next-intl/server';
 import { AutoForm } from '@/components/auto-form';
-import { PrintButton } from '@/components/print-button';
+import { LedgerShare, type TablePdfData } from '@/components/ledger-share';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { lastMonth } from '@/lib/wages';
-import { todayInIndia } from '../../entries/data';
+import { showDate, todayInIndia } from '../../entries/data';
 import { showMonth } from '../../labour/data';
 import { MoneyCell, Stat } from '../../party/shared';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
@@ -44,13 +44,39 @@ export default async function MoneyFlowPage({ searchParams }: { searchParams: Pr
   const closing = opening + came - went;
   const now = (balances ?? []).reduce((s, r) => s + Number(r.amount_paise), 0);
   const agrees = month !== thisMonth || closing === now;
+  const sorted = [...kinds].sort(([, a], [, b]) => b.in + b.out - a.in - a.out);
+  const kindName = (key: string) => (key === 'forFirm' ? t('flow.forFirm') : t.has(`bankbook.reasons.${key}`) ? t(`bankbook.reasons.${key}`) : t(`entryTypes.${key}.title`));
+  const endName = t(month === thisMonth ? 'flow.now' : 'flow.end');
+  const some = (paise: number) => (paise === 0 ? '–' : showPaise(paise));
+  const pdf: TablePdfData = {
+    firm: working.firm.name,
+    title: t('flow.title'),
+    details: [],
+    period: showMonth(month),
+    printedOn: t('ledger.printedOn', { date: showDate(todayInIndia()) }),
+    summary: [
+      { label: t('flow.start'), value: showPaise(opening) },
+      { label: t('flow.came'), value: showPaise(came), tone: 'plus' },
+      { label: t('flow.went'), value: showPaise(went), tone: 'minus' },
+      { label: endName, value: showPaise(closing) },
+    ],
+    lines: [t('flow.note'), agrees ? '' : t('flow.mismatch', { amount: showPaise(now) })].filter(Boolean),
+    sections: [{
+      title: showMonth(month),
+      head: [{ label: t('flow.what'), width: 5 }, { label: t('bankbook.in'), width: 2, num: true }, { label: t('bankbook.out'), width: 2, num: true }],
+      rows: sorted.map(([key, k]) => ({ cells: [key === 'not_yet_known' ? { text: kindName(key), tone: 'minus' } : kindName(key), some(k.in), some(k.out)] })),
+      foot: [[t('bankbook.total'), { text: showPaise(came), tone: 'plus' }, { text: showPaise(went), tone: 'minus' }]],
+      empty: t('bankbook.none'),
+    }],
+    pageLabel: t('pdf.page', { page: '{page}', pages: '{pages}' }),
+  };
   const query = (m: string) => `/bankbook/flow?month=${m}`;
   const chip = (href: string, on: boolean, label: string) => <Link href={href} className={`chip${on ? ' on' : ''}`}>{label}</Link>;
 
   return (
     <>
       <CollapsiblePageHeader back={{ href: '/bankbook', label: t('nav.bankbook') }} title={t('flow.title')} subtitle={working.firm.name}
-        actions={<PrintButton label={t('ledger.print')} />} bar={<span className="cph-context"><b>{showMonth(month)}</b></span>}>
+        actions={<LedgerShare data={pdf} label={t('pdf.sharePdf')} fileName={`${t('flow.title')} - ${working.firm.name} ${showMonth(month)}`} />} bar={<span className="cph-context"><b>{showMonth(month)}</b></span>}>
         <div className="card report-bar salary-bar no-print">
           <nav className="filters" aria-label={t('salary.month')}>
             {chip(query(thisMonth), month === thisMonth, t('salary.thisMonth'))}
@@ -66,7 +92,7 @@ export default async function MoneyFlowPage({ searchParams }: { searchParams: Pr
         <Stat label={t('flow.start')} value={showPaise(opening)} />
         <Stat label={t('flow.came')} value={showPaise(came)} tone="done" />
         <Stat label={t('flow.went')} value={showPaise(went)} tone="owe" />
-        <Stat label={t(month === thisMonth ? 'flow.now' : 'flow.end')} value={showPaise(closing)} />
+        <Stat label={endName} value={showPaise(closing)} />
       </div>
       {!agrees && <p className="banner bad" role="alert">{t('flow.mismatch', { amount: showPaise(now) })}</p>}
       <div className="card table-wrap flush">
@@ -75,16 +101,16 @@ export default async function MoneyFlowPage({ searchParams }: { searchParams: Pr
           <tbody>
             <tr><td><strong>{t('flow.start')}</strong></td><td className="num strong" colSpan={2}>{showPaise(opening)}</td></tr>
             {kinds.size === 0 && <tr><td colSpan={3} className="muted">{t('bankbook.none')}</td></tr>}
-            {[...kinds].sort(([, a], [, b]) => b.in + b.out - a.in - a.out).map(([key, k]) => (
+            {sorted.map(([key, k]) => (
               <tr key={key}>
-                <td className={key === 'not_yet_known' ? 'minus' : undefined}>{key === 'forFirm' ? t('flow.forFirm') : t.has(`bankbook.reasons.${key}`) ? t(`bankbook.reasons.${key}`) : t(`entryTypes.${key}.title`)}</td>
+                <td className={key === 'not_yet_known' ? 'minus' : undefined}>{kindName(key)}</td>
                 <MoneyCell paise={k.in} tone="plus" /><MoneyCell paise={k.out} tone="minus" />
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr><td>{t('bankbook.total')}</td><td className="num plus">{showPaise(came)}</td><td className="num minus">{showPaise(went)}</td></tr>
-            <tr className="ledger-grand"><td>{t(month === thisMonth ? 'flow.now' : 'flow.end')}</td><td className="num strong" colSpan={2}>{showPaise(closing)}</td></tr>
+            <tr className="ledger-grand"><td>{endName}</td><td className="num strong" colSpan={2}>{showPaise(closing)}</td></tr>
           </tfoot>
         </table>
       </div>

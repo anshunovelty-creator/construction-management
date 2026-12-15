@@ -7,24 +7,54 @@ import { Icon } from '@/components/icons';
 /** One row of a ledger PDF, already worded and in rupees, as the page shows it. */
 export interface PdfRow { date: string; title: string; detail?: string; ref?: string; debit: string; credit: string; balance: string }
 
-/** A ledger as the shared PDF lays it out (src/components/ledger-pdf/document.tsx): every figure is the page's own. */
-export interface LedgerPdfData {
+type Tone = 'plus' | 'minus';
+
+/** A table's cell: plain text, or text with a smaller line under it, a colour, or over more than one column. */
+export type PdfCell = string | { text: string; sub?: string; tone?: Tone; bold?: boolean; span?: number };
+
+/** A table, or a note, under its own heading. */
+export type PdfSection = { title: string; text: string } | {
+  title: string;
+  /** `width` is a share of the page's width against the other columns. */
+  head: { label: string; width: number; num?: boolean }[];
+  /** `group`: a line for a few rows together (a work's name or total); `faint`: there, but not counted (absent). */
+  rows: { cells: PdfCell[]; look?: 'group' | 'faint' }[];
+  foot?: PdfCell[][];
+  empty: string;
+};
+
+/** What every PDF has: whose it is, what and when, its main figures, then lines to read and to sign. */
+interface PdfBase {
   firm: string;
   title: string;
   details: string[];
   period: string;
   printedOn: string;
-  summary: { label: string; value: string; tone?: 'plus' | 'minus' }[];
-  words: string;
-  wordsTone?: 'plus' | 'minus';
-  head: { date: string; particulars: string; ref?: string; debit: string; credit: string; balance: string };
-  opening: PdfRow;
-  rows: PdfRow[];
-  empty: string;
-  closing: PdfRow;
+  summary: { label: string; value: string; tone?: Tone }[];
+  words?: string;
+  wordsTone?: Tone;
+  /** Short lines under the summary: a warning, a figure in words. */
+  lines?: string[];
+  /** Places to sign, with the name when it is known. */
+  signs?: { name?: string; role: string }[];
   /** "Page {page} of {pages}" */
   pageLabel: string;
 }
+
+/** A document of tables (src/components/ledger-pdf/document.tsx): the daily report, stock, a machine. */
+export interface TablePdfData extends PdfBase { sections: PdfSection[]; head?: undefined }
+
+/** A ledger as the shared PDF lays it out: every figure is the page's own. */
+export interface LedgerPdfData extends PdfBase {
+  head: { date: string; particulars: string; ref?: string; debit: string; credit: string; balance: string };
+  /** Left out where the account has none (a lender's starts with the first loan). */
+  opening?: PdfRow;
+  rows: PdfRow[];
+  empty: string;
+  closing: PdfRow;
+}
+
+export type PdfData = LedgerPdfData | TablePdfData;
 
 /** A name a phone and WhatsApp accept as a file name: no slashes, colons or the like. */
 const safeName = (name: string) => `${name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Ledger'}.pdf`;
@@ -44,18 +74,19 @@ function download(file: File) {
 const named = (e: unknown, name: string) => e instanceof DOMException && e.name === name;
 
 /**
- * Share ledger and Download PDF. The PDF is made in the browser when asked for and never kept anywhere: Share opens
+ * Share ledger and Download PDF, the one way to get a page on paper or send it (owner decision 2026-12-15, replacing
+ * Print or save as PDF). `label` is for a page that is not a ledger. The PDF is made in the browser when asked for and never kept anywhere: Share opens
  * the phone's share sheet with the file (the person picks WhatsApp and whom to send it to); where files cannot be
  * shared (most computers), it is downloaded to attach by hand. Cancelling the share sheet says nothing.
  * The PDF maker (about half a MB, kept on the phone after the first time) loads a second after the page opens: loaded on
  * the tap, a weak signal outlasted the few seconds a tap counts for, and the share sheet was refused (2026-12-15).
  */
-export function LedgerShare({ data, fileName }: { data: LedgerPdfData; fileName: string }) {
+export function LedgerShare({ data, fileName, label }: { data: PdfData; fileName: string; label?: string }) {
   const t = useTranslations('pdf');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   // A PDF made but not yet shared, when making it took longer than the phone lets a tap count for.
-  const [ready, setReady] = useState<{ file: File; data: LedgerPdfData } | null>(null);
+  const [ready, setReady] = useState<{ file: File; data: PdfData } | null>(null);
 
   useEffect(() => {
     // Not loaded (no internet, say): the tap loads it again.
@@ -112,7 +143,7 @@ export function LedgerShare({ data, fileName }: { data: LedgerPdfData; fileName:
   return (
     <span className="ledger-share no-print">
       <button type="button" className={`btn small${waiting ? '' : ' ghost'}`} onClick={share} disabled={busy} aria-busy={busy}>
-        <span className="icon-wa"><Icon name="whatsapp" size={16} /></span> {busy ? t('making') : waiting ? t('shareNow') : t('share')}
+        <span className="icon-wa"><Icon name="whatsapp" size={16} /></span> {busy ? t('making') : waiting ? t('shareNow') : label ?? t('share')}
       </button>
       <button type="button" className="btn ghost small" onClick={save} disabled={busy}>
         <Icon name="download" size={16} /> {t('download')}

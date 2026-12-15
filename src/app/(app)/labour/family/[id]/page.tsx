@@ -2,7 +2,6 @@ import { ListLink as Link } from '@/components/list-link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { AutoForm } from '@/components/auto-form';
-import { PrintButton } from '@/components/print-button';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { LedgerShare } from '@/components/ledger-share';
 import { personPdf } from '@/components/ledger-pdf/person';
@@ -69,7 +68,6 @@ export default async function FamilyPage({ params, searchParams }: {
           <Link href={`/labour/family/${head.id}/members`} className="btn">{t('labour.manageMembers')}</Link>
           <Link href={`/labour/family/${head.id}/opening`} className="btn ghost">{t(opening ? 'labour.opening.change' : 'labour.opening.button')}</Link>
           <Link href={`/labour/${head.id}/edit`} className="btn ghost">{t('labour.change')}</Link>
-          <PrintButton label={t('ledger.print')} />
           <LedgerShare data={pdf} fileName={`${t('pdf.ledgerOf', { name: familyName })} ${showMonth(month)}`} />
         </>}
         bar={<>

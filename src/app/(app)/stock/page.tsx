@@ -1,7 +1,7 @@
 import { ListLink as Link } from '@/components/list-link';
 import { getTranslations } from 'next-intl/server';
 import { AutoForm } from '@/components/auto-form';
-import { PrintButton } from '@/components/print-button';
+import { LedgerShare, type TablePdfData } from '@/components/ledger-share';
 import { SearchSelect } from '@/components/search-select';
 import { Tabs } from '@/components/tabs';
 import { requireProfile } from '@/lib/auth';
@@ -70,13 +70,48 @@ export default async function StockPage({ searchParams }: {
     : stockLines(bought.filter((b) => b.site_id === r.site_id && b.material_id === r.material_id), [], r.use_date)[0]?.rate ?? null;
   const usedValue = usedRows.reduce((sum, r) => sum + valueOf(Number(r.quantity), rateOn(r)), 0);
   const period = `${showDate(from)} – ${showDate(to)}`;
+  const rateText = (rate: number | null) => (rate === null ? '–' : showPaise(Math.round(rate)));
+  // Every tab in one PDF (which tab is open is known only to the browser), what moved oldest first.
+  const col = (key: string, width: number, num = false) => ({ label: t(key), width, num });
+  const pdf: TablePdfData = {
+    firm: '',
+    title: t('stock.title'),
+    details: [site ? siteName(site) : t('stock.allSites')],
+    period: t('ledger.period', { from: showDate(from), to: showDate(to) }),
+    printedOn: t('ledger.printedOn', { date: showDate(today) }),
+    summary: [{ label: t('stock.usedValue'), value: showPaise(usedValue) }, { label: t('stock.value'), value: showPaise(value) }],
+    sections: [
+      {
+        title: t('stock.register'),
+        head: [col('stock.material', 3), col('stock.site', 2.4), col('stock.opening', 2, true), col('stock.boughtQty', 2, true), col('stock.usedQty', 2, true), col('stock.left', 2, true), col('stock.avgRate', 1.9, true), col('stock.leftValue', 2.1, true)],
+        rows: lines.map((x) => ({ cells: [material.get(x.material_id)?.name ?? '', siteName(x.site_id), qty(x.opening, x.material_id), x.arrived ? qty(x.arrived, x.material_id) : '–', x.used ? qty(x.used, x.material_id) : '–',
+          { text: qty(x.closing, x.material_id), bold: true, tone: x.closing < 0 ? 'minus' : undefined }, rateText(x.rate), showPaise(valueOf(Math.max(x.closing, 0), x.rate))] })),
+        empty: t('stock.none'),
+      },
+      {
+        title: t('arrivals.tab'),
+        head: [col('arrivals.date', 2), col('arrivals.material', 3), col('arrivals.site', 2.4), col('arrivals.quantity', 2.2, true), col('arrivals.rateShort', 2, true), col('arrivals.cost', 2.2, true), col('arrivals.note', 3)],
+        rows: [...arrivedRows].reverse().map((r) => ({ cells: [showDate(r.entry_date), material.get(r.material_id)?.name ?? '', siteName(r.site_id), qty(Number(r.quantity), r.material_id),
+          r.rate_paise === null ? '–' : showPaise(Number(r.rate_paise)), r.amount_paise === null ? '–' : showPaise(Number(r.amount_paise)), r.note] })),
+        empty: t('arrivals.none'),
+      },
+      {
+        title: t('stock.usedTab'),
+        head: [col('stock.date', 2), col('stock.material', 3), col('stock.site', 2.4), col('stock.usedQty', 2.2, true), col('stock.rate', 2, true), col('stock.amount', 2.2, true), col('stock.remark', 3)],
+        rows: [...usedRows].reverse().map((r) => ({ cells: [showDate(r.use_date), material.get(r.material_id)?.name ?? '', siteName(r.site_id), qty(Number(r.quantity), r.material_id),
+          rateText(rateOn(r)), showPaise(valueOf(Number(r.quantity), rateOn(r))), usedNote(r)] })),
+        empty: t('stock.noneUsed'),
+      },
+    ],
+    pageLabel: t('pdf.page', { page: '{page}', pages: '{pages}' }),
+  };
   const passbookLink = (s: { site_id: string; material_id: string }) =>
     `/stock/material?site=${s.site_id}&material=${s.material_id}&from=${from}&to=${to}`;
 
   return (
     <>
       <CollapsiblePageHeader title={t('stock.title')}
-        actions={<PrintButton label={t('report.print')} title={`${t('stock.title')} - ${site ? siteName(site) : t('stock.allSites')} - ${period}`} />}
+        actions={<LedgerShare data={pdf} label={t('pdf.sharePdf')} fileName={`${t('stock.title')} - ${site ? siteName(site) : t('stock.allSites')} - ${period}`} />}
         bar={<span className="cph-context"><b>{site ? siteName(site) : t('stock.allSites')} · {period}</b></span>}>
         <p className="lede no-print">{t('stock.lede')}</p>
         {params.error && (

@@ -12,7 +12,7 @@ const amount = (paise: number) => (paise ? showPaise(paise) : '');
  * (red), below zero what they were paid extra (green, with a minus), as on their pages. No firm (the Labour login reads
  * none): no firm line, and the closing words say it without one. `salary`: the slip's words for paid and PF.
  */
-export function personPdf(s: PersonStatement, o: { t: T; firm: string | null; name: string; details: string[]; from: string; to: string; today: string; salary?: boolean }): LedgerPdfData {
+export function personPdf(s: PersonStatement, o: { t: T; firm: string | null; name: string; details: string[]; from: string; to: string; today: string; salary?: boolean }): LedgerPdfData & { words: string } {
   const { t } = o;
   const tone = (paise: number) => (paise > 0 ? 'minus' as const : paise < 0 ? 'plus' as const : undefined);
   const words = s.closing === 0 ? t('ledger.settled')

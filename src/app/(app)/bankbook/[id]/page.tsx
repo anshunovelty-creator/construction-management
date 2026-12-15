@@ -7,7 +7,7 @@ import { Icon } from '@/components/icons';
 import { ListLink } from '@/components/list-link';
 import { MoneyPopup } from '@/components/money-popup';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
-import { PrintButton } from '@/components/print-button';
+import { LedgerShare, type LedgerPdfData } from '@/components/ledger-share';
 import { StatementBody } from '@/components/statement-body';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { showPaise } from '@/lib/money';
@@ -68,6 +68,43 @@ export default async function BankbookPage({ params, searchParams }: {
     if (!to || (to.kind === 'bank') === bank) return undefined;
     return t((r.amount < 0) === bank ? 'cash.withdrawn' : 'cash.deposited');
   };
+  const why = (r: MoneyRow & { amount: number }) => (r.entry_type === 'opening' || r.entry_type === 'not_yet_known' ? ''
+    : r.entry_type === 'vendor_payment' && r.amount > 0 ? t('bankbook.partyBack') : r.entry_type === 'client_receipt' && r.amount < 0 ? t('bankbook.clientBack')
+      : r.reason && r.party_id && r.entry_type === 'other_in' ? t(`bankbook.reasons.${r.reason}`) : cashWord(r) ?? t(`entryTypes.${r.entry_type}.title`));
+  const forFirm = (r: MoneyRow) => (r.party_id && r.counter_firm_id ? t('bankbook.forFirm', { firm: names.firms.get(r.counter_firm_id) ?? '' }) : '');
+  const matchedTo = bank ? (matched ? t(Number(matched.balance_paise) === Number(matched.expected_paise) ? 'match.upTo' : 'match.off', { date: showDate(matched.statement_date) }) : t('match.never')) : '';
+  // The month shown as a PDF, oldest first. The month the account opens in starts with that entry.
+  const opened = rows.find((r) => r.entry_type === 'opening');
+  const endsOn = showDate(to < today ? to : today);
+  const toneOf = (paise: number) => (paise < 0 ? 'minus' as const : undefined);
+  const pdf: LedgerPdfData = {
+    firm: firmName ?? '',
+    title: t('ledger.statementOf', { name: account.name }),
+    details: [t(`options.money_account_kind.${account.kind}`)],
+    period: t('ledger.period', { from: showDate(from), to: endsOn }),
+    printedOn: t('ledger.printedOn', { date: showDate(today) }),
+    summary: [
+      { label: t('ledger.openingBalance'), value: showPaise(start), tone: toneOf(start) },
+      { label: t('bankbook.in'), value: showPaise(came) },
+      { label: t('bankbook.out'), value: showPaise(went) },
+      { label: t('ledger.closingBalance'), value: showPaise(closing), tone: toneOf(closing) },
+    ],
+    lines: [`${t('bankbook.now')} ${showPaise(account.balance)}`, matchedTo, agrees ? '' : t('bankbook.mismatch')].filter(Boolean),
+    head: { date: t('ledger.date'), particulars: t('bankbook.fromTo'), ref: t('party.entry'), debit: t('bankbook.in'), credit: t('bankbook.out'), balance: t('bankbook.balance') },
+    opening: { date: showDate(opened?.entry_date ?? from), title: t('ledger.openingBalance'), ref: opened?.serial, debit: '', credit: '', balance: showPaise(start) },
+    rows: moved.map((r) => ({
+      date: showDate(r.entry_date),
+      title: lineName(r, names, t),
+      detail: [why(r), forFirm(r), r.reference, r.narration, bank && `${t('match.bank')}: ${r.cleared_on ? showDate(r.cleared_on) : t('match.notYet')}`].filter(Boolean).join(' · '),
+      ref: r.serial,
+      debit: r.amount > 0 ? showPaise(r.amount) : '',
+      credit: r.amount < 0 ? showPaise(-r.amount) : '',
+      balance: showPaise(r.balance),
+    })),
+    empty: t('bankbook.none'),
+    closing: { date: endsOn, title: t('ledger.closingBalance'), debit: showPaise(came), credit: showPaise(went), balance: showPaise(closing) },
+    pageLabel: t('pdf.page', { page: '{page}', pages: '{pages}' }),
+  };
   const monthChip = (m: string, label: string) => <Link href={`/bankbook/${id}?month=${m}`} className={`chip${m === month ? ' on' : ''}`}>{label}</Link>;
 
   return (
@@ -76,7 +113,7 @@ export default async function BankbookPage({ params, searchParams }: {
         back={{ href: '/bankbook', label: t('nav.bankbook') }}
         title={account.name}
         subtitle={`${firmName ?? t('bankbook.noFirm')} · ${t(`options.money_account_kind.${account.kind}`)}`}
-        actions={<PrintButton label={t('ledger.print')} />}
+        actions={<LedgerShare data={pdf} fileName={`${t('ledger.statementOf', { name: account.name })} ${showMonth(month)}`} />}
         bar={<>
           <span className="cph-context"><b>{showMonth(month)}</b></span>
           <span className="cph-figure"><span className="cph-figure-label">{t('bankbook.now')}</span> <b className={account.balance < 0 ? 'owe' : undefined}>{showPaise(account.balance)}</b></span>
@@ -91,7 +128,7 @@ export default async function BankbookPage({ params, searchParams }: {
         </p>
         {!agrees && <p className="banner bad" role="alert">{t('bankbook.mismatch')}</p>}
 
-        {bank && <p className="hint">{matched ? t(Number(matched.balance_paise) === Number(matched.expected_paise) ? 'match.upTo' : 'match.off', { date: showDate(matched.statement_date) }) : t('match.never')}</p>}
+        {bank && <p className="hint">{matchedTo}</p>}
         {here ? (
           <div className="quick-add no-print">
             <div className="quick-buttons">
@@ -151,9 +188,8 @@ export default async function BankbookPage({ params, searchParams }: {
                 <td className="nowrap">{showDate(r.entry_date)}</td>
                 <td><strong>{other(r)}</strong></td>
                 <td className="particulars">
-                  {r.entry_type !== 'opening' && r.entry_type !== 'not_yet_known' && (r.entry_type === 'vendor_payment' && r.amount > 0 ? t('bankbook.partyBack') : r.entry_type === 'client_receipt' && r.amount < 0 ? t('bankbook.clientBack')
-                    : r.reason && r.party_id && r.entry_type === 'other_in' ? t(`bankbook.reasons.${r.reason}`) : cashWord(r) ?? t(`entryTypes.${r.entry_type}.title`))}
-                  {r.party_id && r.counter_firm_id && <span className="muted"> · {t('bankbook.forFirm', { firm: names.firms.get(r.counter_firm_id) ?? '' })}</span>}
+                  {why(r)}
+                  {forFirm(r) && <span className="muted"> · {forFirm(r)}</span>}
                   {r.reference && <span className="muted"> · {r.reference}</span>}
                   {r.narration && r.entry_type !== 'opening' && <span className="ledger-note">{r.narration}</span>}
                 </td>

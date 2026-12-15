@@ -1132,7 +1132,8 @@ table.skill-sheet tr { scroll-margin-top: 80px; }
 .ledger-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
 .ledger-head h1 { margin: 2px 0 4px; }
 .ledger-head p { margin: 0; }
-/* Share ledger / Download PDF (src/components/ledger-share.tsx): beside the print button; its note wraps below. */
+/* Share ledger / Download PDF (src/components/ledger-share.tsx); its note wraps below. */
+.report-share { display: flex; justify-content: flex-end; margin-bottom: 12px; }
 .ledger-share { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .ledger-share-note { flex-basis: 100%; max-width: 28rem; font-size: 13px; text-align: right; }
 .ledger-firm { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
@@ -1627,7 +1628,7 @@ button[type='submit'][aria-busy='true']::before {
 }
 .cph-top { padding-bottom: 4px; }
 .cph-top > .calc, .cph-top > .stats { margin-bottom: 4px; }
-.cph-top > .report-bar + .stats { margin-top: 12px; }
+.cph-top > :is(.report-bar, .cph-head:has(.ledger-share)) + .stats { margin-top: 12px; }
 .cph-top > .report-bar, .cph-top > .ledger-filters { margin: 14px 0 4px; }
 .cph-top > .banner, .cph-top > .lede { margin-top: 12px; }
 .cph-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }

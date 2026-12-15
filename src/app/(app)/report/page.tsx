@@ -19,10 +19,11 @@ import { showDate, todayInIndia } from '../entries/data';
 import { addLabour, addMaterialUse, addOtherCost, addWorkDone, payCost, removeReportLine, saveReportNote } from './actions';
 import { Icon } from '@/components/icons';
 import { AutoForm } from '@/components/auto-form';
-import { PrintButton } from '@/components/print-button';
+import { LedgerShare } from '@/components/ledger-share';
 import { Help } from '@/components/help';
 import { ReportParts } from '@/components/report-parts';
 import { PrintSheet, type SheetData } from './print-sheet';
+import { reportPdf } from './report-pdf';
 import { SubmitButton } from '@/components/submit-button';
 import { canRemoveLine } from '@/lib/lines';
 import { AddRecord } from '@/app/(app)/masters/add-record';
@@ -116,7 +117,6 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         <div>
           <h1>{t('report.title')}</h1>
         </div>
-        <PrintButton label={t('report.print')} title={`${t('report.title')} - ${site.name} - ${showDate(date)}`} />
       </div>
       <Help className="lede" title={t('report.help')}>{t('report.lede')}</Help>
 
@@ -287,6 +287,7 @@ async function ReportBody({ profile, site, date, today, error: errorParam, mater
   return (
     <>
       <div className="no-print">
+      <div className="report-share"><LedgerShare data={reportPdf(sheet, t)} label={t('pdf.shareReport')} fileName={`${t('report.title')} - ${site.name} - ${showDate(date)}`} /></div>
       <div className="report-stats">
         <Stat label={t('report.workTotal')} value={showPaise(workTotal)} note={t('report.lines', { n: workRows.length })} tone="done" />
         <Stat label={t('report.costTotal')} value={showPaise(costTotal)} note={t('report.costNote')} />

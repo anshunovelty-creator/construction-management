@@ -4,7 +4,6 @@ import { getTranslations } from 'next-intl/server';
 import { Icon } from '@/components/icons';
 import { RupeesInput } from '@/components/form';
 import { PayPeople } from '@/components/pay-people';
-import { PrintButton } from '@/components/print-button';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { LedgerShare } from '@/components/ledger-share';
 import { personPdf } from '@/components/ledger-pdf/person';
@@ -63,7 +62,8 @@ export default async function SalarySlipPage({
   const pfBox = pfMonthly(person.person, pfMonth);
   // The period's statement for the shared PDF, closing on the slip's own figure.
   const firmName = working?.firm.name ?? null;
-  const pdf = personPdf(salaryStatement({ ...person.person, money: person.money }, period.from, period.to), {
+  const netWords = rupeesInWords(Math.max(figures.net, 0));
+  const pdf = { ...personPdf(salaryStatement({ ...person.person, money: person.money }, period.from, period.to), {
     t, firm: firmName, name: person.name, from: period.from, to: period.to, today, salary: true,
     details: [
       t(`options.worker_kind.${person.kind}`),
@@ -71,7 +71,11 @@ export default async function SalarySlipPage({
       staff && person.rate_paise !== null ? `${showPaise(Number(person.rate_paise))} ${t(`report.labour.per.${person.kind}`)}` : '',
       person.phone ?? '',
     ].filter(Boolean),
-  });
+  }),
+  // What the slip has besides: the net salary, in words too, and where both sign.
+  lines: [`${t('salary.net')}: ${showPaise(figures.net)}${netWords && ` · ${netWords}`}`],
+  signs: [{ role: t('salary.signWorker') }, { role: t('salary.signOffice') }],
+  };
 
   return (
     <>
@@ -192,7 +196,6 @@ export default async function SalarySlipPage({
           <div className="slip-period">
             <p className="muted">{t('salary.periodLabel')}</p>
             <p><strong>{showDate(period.from)} – {showDate(period.to)}</strong></p>
-            <PrintButton label={t('salary.print')} />
             <LedgerShare data={pdf} fileName={`${t('pdf.ledgerOf', { name: person.name })} ${period.from} to ${period.to}`} />
           </div>
         </header>
@@ -227,7 +230,7 @@ export default async function SalarySlipPage({
             <dd className={figures.balance < 0 ? 'plus' : figures.balance > 0 ? 'minus' : undefined}><strong>{showPaise(figures.balance)}</strong></dd>
           </div>
         </dl>
-        <p className="slip-words"><span className="muted">{t('salary.netInWords')}</span> {rupeesInWords(Math.max(figures.net, 0))}</p>
+        <p className="slip-words"><span className="muted">{t('salary.netInWords')}</span> {netWords}</p>
         <div className="slip-sign">
           <span>{t('salary.signWorker')}</span>
           <span>{t('salary.signOffice')}</span>

@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { AccountOptions } from '@/components/account-options';
 import { RupeesInput } from '@/components/form';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
-import { PrintButton } from '@/components/print-button';
+import { LedgerShare, type TablePdfData } from '@/components/ledger-share';
 import { requireProfile } from '@/lib/auth';
 import { isService, lastService, latestPaper, nextServiceAt, PAPER_NAMES, PAPERS, showHours, totalCost } from '@/lib/machines';
 import { showPaise } from '@/lib/money';
@@ -13,7 +13,7 @@ import { showDate, todayInIndia } from '../../entries/data';
 import { MoneyCell, Stat } from '../../party/shared';
 import { labourFirm, payAccounts } from '../../pay/data';
 import { addPaper, addService, removeService } from '../actions';
-import { PaperPill } from '../paper-pill';
+import { PaperPill, paperWords } from '../paper-pill';
 import { loadMachines } from '../data';
 import { Icon } from '@/components/icons';
 import { SubmitButton } from '@/components/submit-button';
@@ -36,23 +36,63 @@ export default async function MachinePage({ params, searchParams }: { params: Pr
   const papers = machine.services.filter((s) => !isService(s));
   const last = lastService(services);
   const today = todayInIndia();
+  const onRent = machine.rented_to ? t('machines.withParty', { party: machine.rented_to }) : t('machines.notOnRent');
+  const nextAt = last ? showHours(nextServiceAt(last.running_hours, machine.service_every_hours)) : '–';
+  const some = (paise: number) => (paise === 0 ? '–' : showPaise(paise));
+  // Its service record and papers as a PDF, oldest first.
+  const pdf: TablePdfData = {
+    firm: '',
+    title: machine.name,
+    details: [onRent, t('machines.everyNote', { hours: showHours(machine.service_every_hours) })],
+    period: t('ledger.allEntries', { to: showDate(today) }),
+    printedOn: t('ledger.printedOn', { date: showDate(today) }),
+    summary: [
+      { label: t('machines.lastServiced'), value: last ? `${showDate(last.service_date)} · ${t('machines.atReading', { hours: showHours(last.running_hours) })}` : t('machines.notYet') },
+      { label: t('machines.lastCost'), value: showPaise(last ? Number(last.cost_paise) : 0) },
+      { label: t('machines.nextAt'), value: nextAt },
+      { label: `${t('machines.totalCost')} (${t('machines.services', { count: services.length })})`, value: showPaise(totalCost(services)) },
+    ],
+    sections: [
+      {
+        title: t('machines.historyTitle'),
+        head: [{ label: t('machines.date'), width: 2 }, { label: t('machines.hours'), width: 2, num: true }, { label: t('machines.cost'), width: 2, num: true }, { label: t('machines.note'), width: 5 }],
+        rows: services.map((x) => ({ cells: [showDate(x.service_date), showHours(x.running_hours), some(Number(x.cost_paise)), x.note ?? ''] })),
+        empty: t('machines.noServices'),
+      },
+      {
+        title: t('machines.papers.title'),
+        text: PAPERS.map((paper) => `${PAPER_NAMES[paper]}: ${paperWords(latestPaper(papers, paper)?.valid_until ?? undefined, today, t)}`).join('\n'),
+      },
+      {
+        title: t('machines.papers.soFar'),
+        head: [{ label: t('machines.papers.paper'), width: 2 }, { label: t('machines.papers.number'), width: 3 }, { label: t('machines.papers.company'), width: 3 },
+          { label: t('machines.papers.from'), width: 2.2 }, { label: t('machines.papers.until'), width: 2.2 }, { label: t('machines.papers.cost'), width: 2.2, num: true }, { label: t('machines.papers.paidOn'), width: 2.2 }, { label: t('machines.note'), width: 3 }],
+        rows: [...papers].sort((a, b) => (a.valid_until ?? '').localeCompare(b.valid_until ?? '')).map((x) => ({ cells: [
+          PAPER_NAMES[x.kind as keyof typeof PAPER_NAMES], x.paper_no ?? '', x.company ?? '', x.valid_from ? showDate(x.valid_from) : '', x.valid_until ? showDate(x.valid_until) : '',
+          some(Number(x.cost_paise)), showDate(x.service_date), x.note ?? '',
+        ] })),
+        empty: t('machines.papers.none'),
+      },
+    ],
+    pageLabel: t('pdf.page', { page: '{page}', pages: '{pages}' }),
+  };
 
   return (
     <>
       <CollapsiblePageHeader
         back={{ href: '/machines', label: t('machines.title') }}
         title={machine.name}
-        subtitle={machine.rented_to ? t('machines.withParty', { party: machine.rented_to }) : t('machines.notOnRent')}
+        subtitle={onRent}
         actions={<>
           <Link href={`/machines/${machine.id}/edit`} className="btn ghost">{t('machines.change')}</Link>
-          <PrintButton label={t('ledger.print')} />
+          <LedgerShare data={pdf} label={t('pdf.sharePdf')} fileName={`${machine.name} ${today}`} />
         </>}
-        bar={<span className="cph-context">{t('machines.nextAt')} <b>{last ? showHours(nextServiceAt(last.running_hours, machine.service_every_hours)) : '–'}</b></span>}
+        bar={<span className="cph-context">{t('machines.nextAt')} <b>{nextAt}</b></span>}
       >
         <div className="stats">
           <Stat label={t('machines.lastServiced')} value={last ? showDate(last.service_date) : t('machines.notYet')} note={last ? t('machines.atReading', { hours: showHours(last.running_hours) }) : undefined} />
           <Stat label={t('machines.lastCost')} value={showPaise(last ? Number(last.cost_paise) : 0)} />
-          <Stat label={t('machines.nextAt')} value={last ? showHours(nextServiceAt(last.running_hours, machine.service_every_hours)) : '–'} note={t('machines.everyNote', { hours: showHours(machine.service_every_hours) })} />
+          <Stat label={t('machines.nextAt')} value={nextAt} note={t('machines.everyNote', { hours: showHours(machine.service_every_hours) })} />
           <Stat label={t('machines.totalCost')} value={showPaise(totalCost(services))} note={t('machines.services', { count: services.length })} />
         </div>
       </CollapsiblePageHeader>

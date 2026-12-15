@@ -1096,7 +1096,6 @@
   },
   "report": {
     "title": "Daily report",
-    "print": "Print / Save as PDF",
     "sheet": {
       "title": "Daily site report",
       "preparedBy": "Prepared by",
@@ -1396,7 +1395,6 @@
     "salary": "Salary",
     "slip": "Salary slip",
     "periodLabel": "Period",
-    "print": "Print or save as PDF",
     "fixed": "Fixed salary ({rate} a month)",
     "signWorker": "Received by (worker)",
     "signOffice": "Paid by",
@@ -1460,7 +1458,6 @@
     "from": "From",
     "to": "To",
     "show": "Show",
-    "print": "Print or save as PDF",
     "hint": "Pick a vendor, client or site to see every entry in date order, with the balance after each one.",
     "notFound": "That vendor, client or site is not in this firm’s list.",
     "period": "{from} to {to}",
@@ -1928,6 +1925,7 @@
       "paidOn": "Date paid",
       "cost": "Cost (₹)",
       "none": "No insurance, PUC or fitness recorded yet.",
+      "soFar": "Papers so far",
       "missing": "Not recorded",
       "ok": "Valid till {date}",
       "soon": "Runs out {date} ({days, plural, =0 {today} one {in # day} other {in # days}})",
@@ -2091,6 +2089,8 @@
   "between": {
     "settled": "Nothing due either way",
     "owes": "{debtor} owes {creditor}",
+    "toGet": "to get",
+    "toPay": "to pay",
     "twice": "{name} is one of our firms and is also kept as a party or client. Put its bills and payments in its account between firms (Add, then sent a bill), so they land in both books, and switch this party off.",
     "openParty": "Open it in Setup",
     "pairTitle": "Account with {firm}",
@@ -2501,6 +2501,8 @@
   },
   "pdf": {
     "share": "Share ledger",
+    "shareReport": "Share report",
+    "sharePdf": "Share PDF",
     "download": "Download PDF",
     "making": "Making PDF…",
     "shareNow": "Share PDF now",

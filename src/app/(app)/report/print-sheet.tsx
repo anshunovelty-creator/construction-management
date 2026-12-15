@@ -23,7 +23,8 @@ export interface SheetData {
 
 /**
  * The daily report as a document, for the PDF a supervisor sends the owner: a letterhead, the day's figures, one ruled
- * table per section and lines to sign. Hidden on screen; it is the only thing printed from the report page.
+ * table per section and lines to sign. Hidden on screen; it is the only thing printed from the report page (the
+ * browser's own print). The shared PDF is the same sheet (report-pdf.ts): change both together.
  */
 export async function PrintSheet({ d }: { d: SheetData }) {
   const t = await getTranslations('report');

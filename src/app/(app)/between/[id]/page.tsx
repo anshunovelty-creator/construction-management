@@ -6,7 +6,7 @@ import { AutoForm } from '@/components/auto-form';
 import { FirmPopup } from '@/components/firm-popup';
 import { ListLink } from '@/components/list-link';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
-import { PrintButton } from '@/components/print-button';
+import { LedgerShare, type LedgerPdfData } from '@/components/ledger-share';
 import { StatementBody } from '@/components/statement-body';
 import { getWorkingFirm, requireProfile } from '@/lib/auth';
 import { getEntryForm } from '@/lib/masters/registry';
@@ -76,10 +76,47 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
   const figures = asParty ? { total: allGot, paid: allGiven, left: -now } : { total: allGiven, paid: allGot, left: now };
   const side = asParty ? 'party' : 'client';
   const words = (due: number) => (due === 0 ? t('between.settled') : `${t('between.owes', { debtor: due > 0 ? them.name : firm.name, creditor: due > 0 ? firm.name : them.name })} ${showPaise(Math.abs(due))}`);
+  // The same in a narrow PDF column: the amount, and which way it goes.
+  const dueText = (due: number) => (due === 0 ? showPaise(0) : `${showPaise(Math.abs(due))} ${t(due > 0 ? 'between.toGet' : 'between.toPay').replace(' ', '\u00a0')}`);
   const tone = (due: number) => (due > 0 ? ' plus' : due < 0 ? ' minus' : '');
   const monthChip = (m: string | null, label: string) => <Link href={`/between/${id}${m ? `?month=${m}` : ''}`} className={`chip${m === month ? ' on' : ''}`}>{label}</Link>;
   const of = (firmId: string) => accounts.filter((a) => a.firm_id === firmId && a.is_active);
   const kindOf = (r: FirmRow) => t(r.entry_type === 'vendor_payment' ? 'between.paidParty' : `entryTypes.${r.entry_type}.title`);
+  const bitsOf = (r: FirmRow) => [r.party_id && names.parties.get(r.party_id), r.site_id && names.sites.get(r.site_id), r.money_account_id && names.accounts.get(r.money_account_id), r.entry_type !== 'opening' && r.reference]
+    .filter((bit): bit is string => Boolean(bit));
+  const closing = start + given - got;
+  const startsOn = showDate(from ?? first?.entry_date ?? today);
+  const endsOn = showDate(to < today ? to : today);
+  const pdfTone = (due: number) => (due > 0 ? 'plus' as const : due < 0 ? 'minus' as const : undefined);
+  const pdf: LedgerPdfData = {
+    firm: firm.name,
+    title: t('between.pairTitle', { firm: them.name }),
+    details: [],
+    period: month ? t('ledger.period', { from: startsOn, to: endsOn }) : t('ledger.allEntries', { to: endsOn }),
+    printedOn: t('ledger.printedOn', { date: showDate(today) }),
+    summary: [
+      { label: t('ledger.openingBalance'), value: dueText(start), tone: pdfTone(start) },
+      { label: t('between.givenTo', { firm: them.name }), value: showPaise(given) },
+      { label: t('between.gotFrom', { firm: them.name }), value: showPaise(got) },
+      { label: t('ledger.closingBalance'), value: dueText(closing), tone: pdfTone(closing) },
+    ],
+    words: words(closing),
+    wordsTone: pdfTone(closing),
+    head: { date: t('ledger.date'), particulars: t('between.what'), ref: t('party.entry'), debit: t('between.givenTo', { firm: them.name }), credit: t('between.gotFrom', { firm: them.name }), balance: t('bankbook.balance') },
+    opening: { date: startsOn, title: t('ledger.openingBalance'), debit: '', credit: '', balance: dueText(start) },
+    rows: rows.map((r) => ({
+      date: showDate(r.entry_date),
+      title: r.entry_type === 'opening' ? t('ledger.openingBalance') : kindOf(r),
+      detail: [...bitsOf(r), r.entry_type !== 'opening' && r.narration].filter(Boolean).join(' · ') || undefined,
+      ref: r.serial,
+      debit: r.amount > 0 ? showPaise(r.amount) : '',
+      credit: r.amount < 0 ? showPaise(-r.amount) : '',
+      balance: dueText(r.balance),
+    })),
+    empty: t(month ? 'between.noneInMonth' : 'between.noneYet'),
+    closing: { date: endsOn, title: t('ledger.closingBalance'), debit: showPaise(given), credit: showPaise(got), balance: dueText(closing) },
+    pageLabel: t('pdf.page', { page: '{page}', pages: '{pages}' }),
+  };
   // Between these two, only the firm that owns the machines gives them on rent.
   const owner = them.runs_labour ? id : firms.find((f) => f.id === firm.id)?.runs_labour ? firm.id : null;
   const rentTo = owner && mayBill(links, owner, owner === id ? firm.id : id) ? (owner === id ? firm.id : id) : null;
@@ -94,7 +131,7 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
           <Link href={`/ledger?of=firm:${id}`} className="btn ghost small">{t('nav.ledger')}</Link>
           {both && profile.role === 'owner' && <Link href={`/between/${id}/opening`} className="btn ghost small">{t('bankbook.buttons.opening')}</Link>}
           {both && rentTo && <Link href="/labour/supplied" className="btn ghost small">{t('between.labourSupplied')}</Link>}
-          <PrintButton label={t('ledger.print')} />
+          <LedgerShare data={pdf} fileName={`${t('between.pairTitle', { firm: them.name })} - ${firm.name}${month ? ` ${month}` : ''}`} />
         </>}
         bar={<>
           <span className="cph-figure"><span className="cph-figure-label">{t(figures.left < 0 ? `${side}.statuses.extra` : `${side}.balance`)}</span> <b className={figures.left < 0 ? 'done' : asParty && figures.left > 0 ? 'owe' : undefined} data-cph-to="balance">{showPaise(Math.abs(figures.left))}</b></span>
@@ -153,7 +190,7 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
           </thead>
           <StatementBody
             opening={
-              <tr><td className="nowrap">{showDate(from ?? first?.entry_date ?? today)}</td><td><strong>{t('ledger.openingBalance')}</strong></td><td /><td /><td />
+              <tr><td className="nowrap">{startsOn}</td><td><strong>{t('ledger.openingBalance')}</strong></td><td /><td /><td />
                 <td className={`num strong${tone(start)}`}>{words(start)}</td></tr>
             }
             rows={rows.length === 0 ? [<tr key="none"><td colSpan={6} className="muted">{t(month ? 'between.noneInMonth' : 'between.noneYet')}</td></tr>] : rows.map((r) => (
@@ -161,8 +198,7 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
                 <td className="nowrap">{showDate(r.entry_date)}</td>
                 <td className="particulars">
                   <strong>{r.entry_type === 'opening' ? t('ledger.openingBalance') : kindOf(r)}</strong>
-                  {[r.party_id && names.parties.get(r.party_id), r.site_id && names.sites.get(r.site_id), r.money_account_id && names.accounts.get(r.money_account_id), r.entry_type !== 'opening' && r.reference]
-                    .filter(Boolean).map((bit, i) => <span key={i} className="muted"> · {bit}</span>)}
+                  {bitsOf(r).map((bit, i) => <span key={i} className="muted"> · {bit}</span>)}
                   {r.narration && r.entry_type !== 'opening' && <span className="ledger-note">{r.narration}</span>}
                 </td>
                 <td className="nowrap"><ListLink href={`/entries/${r.entry_id}`} className="serial underline">{r.serial}</ListLink></td>
@@ -172,11 +208,11 @@ export default async function FirmPairPage({ params, searchParams }: { params: P
               </tr>
             ))}
             closing={<tr>
-              <td className="nowrap">{showDate(to < today ? to : today)}</td>
+              <td className="nowrap">{endsOn}</td>
               <td colSpan={2}><strong>{t('ledger.closingBalance')}</strong></td>
               <td className="num">{showPaise(given)}</td>
               <td className="num">{showPaise(got)}</td>
-              <td className={`num strong${tone(start + given - got)}`}>{words(start + given - got)}</td>
+              <td className={`num strong${tone(closing)}`}>{words(closing)}</td>
             </tr>} />
         </table>
       </div>

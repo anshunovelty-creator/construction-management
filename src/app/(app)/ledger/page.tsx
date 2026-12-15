@@ -10,7 +10,6 @@ import { base, clientLines, named, vendorLines, type ClientRow, type LedgerLine 
 import { showPaise, roundOffSmall } from '@/lib/money';
 import { createClient } from '@/lib/supabase/server';
 import { loadNames, showDate, todayInIndia } from '../entries/data';
-import { PrintButton } from '@/components/print-button';
 import { CollapsiblePageHeader } from '@/components/collapsible-page-header';
 import { LedgerShare, type LedgerPdfData } from '@/components/ledger-share';
 import { Icon } from '@/components/icons';
@@ -66,7 +65,9 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
     const m = monthOf(from || todayInIndia(), shift);
     return `/ledger?of=${encodeURIComponent(of)}&from=${m.from}&to=${m.to}`;
   };
-  const fileName = subject ? `${t('ledger.titleOf', { name: subject })} - ${firm.name}` : undefined;
+  // Loaded once: shown under the picker, and shared from the header, where the buttons stay in sight.
+  const loading = subject ? statement({ firm, id, side, other: Boolean(other), site, subject, from, to, names, superadmin }) : null;
+  loading?.catch(() => {}); // it is awaited (and its error shown) where it is drawn
 
   const ledgerFilters = (
     <form className="card ledger-filters no-print" method="get">
@@ -106,7 +107,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
           title={t('ledger.titleOf', { name: subject })}
           short={subject}
           subtitle={firm.name}
-          actions={<PrintButton label={t('ledger.print')} title={fileName} />}
+          actions={<span><Suspense key={`${of}/${from}/${to}`} fallback={null}><Share of={loading!} /></Suspense></span>}
           bar={<>
             <span className="cph-context"><b>{from || to ? `${from ? showDate(from) : '…'} – ${to ? showDate(to) : '…'}` : t('ledger.allTransactions')}</b></span>
             <Link href={monthLink(-1)} className="btn ghost small" aria-label={t('ledger.prevMonth')}><Icon name="chevronLeft" size={16} /></Link>
@@ -125,15 +126,19 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
         <p className="card empty">{of ? t('ledger.notFound') : t('ledger.hint')}</p>
       ) : (
         <Suspense key={`${of}/${from}/${to}`} fallback={<div className="skeleton" role="status" aria-label={t('common.loading')}><span className="sk sk-table" /></div>}>
-          <Statement firm={firm} id={id} side={side} other={Boolean(other)} site={site} subject={subject} from={from} to={to} names={names} superadmin={superadmin} />
+          <Paper of={loading!} />
         </Suspense>
       )}
     </>
   );
 }
 
-/** The statement itself: its rows, opening, totals and closing. Streamed in under the picker. */
-async function Statement({ firm, id, side, other, site, subject, from, to, names: loading, superadmin }: {
+type Loaded = ReturnType<typeof statement>;
+const Paper = async ({ of }: { of: Loaded }) => (await of).paper;
+const Share = async ({ of }: { of: Loaded }) => { const { pdf, fileName } = await of; return <LedgerShare data={pdf} fileName={fileName} />; };
+
+/** The statement itself: its rows, opening, totals and closing, on the page and as its PDF. Streamed in under the picker. */
+async function statement({ firm, id, side, other, site, subject, from, to, names: loading, superadmin }: {
   superadmin: boolean;
   firm: { id: string; name: string };
   id: string;
@@ -245,7 +250,7 @@ async function Statement({ firm, id, side, other, site, subject, from, to, names
   };
   const fileName = `${t('ledger.titleOf', { name: subject })} - ${firm.name}${from || to ? ` ${from || ''} to ${to || todayInIndia()}` : ''}`;
 
-  return (
+  const paper = (
         <article className="ledger-paper">
           <header className="paper-head">
             <div>
@@ -253,10 +258,7 @@ async function Statement({ firm, id, side, other, site, subject, from, to, names
               <h2>{t('ledger.statementOf', { name: subject })}</h2>
               <p className="muted">{period}</p>
             </div>
-            <div className="slip-period">
-              <p className="muted ledger-printed">{t('ledger.printedOn', { date: showDate(todayInIndia()) })}</p>
-              <LedgerShare data={pdf} fileName={fileName} />
-            </div>
+            <p className="muted ledger-printed">{t('ledger.printedOn', { date: showDate(todayInIndia()) })}</p>
           </header>
 
           <dl className="paper-summary">
@@ -320,4 +322,5 @@ async function Statement({ firm, id, side, other, site, subject, from, to, names
           </div>
         </article>
   );
+  return { paper, pdf, fileName };
 }
